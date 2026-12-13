@@ -7,8 +7,14 @@
     ["API", "api/"],
     ["GitHub", "https://github.com/ember-workbench/ember-formwright"],
     ["llms.txt", "llms.txt"],
-    ["Migration guide", "https://github.com/ember-workbench/ember-formwright/blob/main/MIGRATION.md"],
-    ["Contributing", "https://github.com/ember-workbench/ember-formwright/blob/main/CONTRIBUTING.md"]
+    [
+      "Migration guide",
+      "https://github.com/ember-workbench/ember-formwright/blob/main/MIGRATION.md"
+    ],
+    [
+      "Contributing",
+      "https://github.com/ember-workbench/ember-formwright/blob/main/CONTRIBUTING.md"
+    ]
   ],
   "targets": [
     { "type": "html", "root": "docs/site", "pages": ["index.html"] },

@@ -20,7 +20,7 @@ newest major versions of its framework and of its language.
 | PHP        | Laravel, Symfony                                        | `formwright/idempotency-laravel`, `formwright/idempotency-symfony`        | Memory, Redis, a database table           |
 | Java       | Spring Boot                                             | `com.joegaudet.formwright:formwright-idempotency-spring-boot-starter`     | Memory, Redis, JDBC                       |
 | C#         | ASP.NET Core                                            | `Formwright.Idempotency` on NuGet                                         | Memory, Redis, Entity Framework Core      |
-| Go         | net/http, Gin, Echo                                     | `github.com/ember-workbench/ember-formwright/go/idempotency`                    | Memory, Redis, PostgreSQL and SQLite      |
+| Go         | net/http, Gin, Echo                                     | `github.com/ember-workbench/ember-formwright/go/idempotency`              | Memory, Redis, PostgreSQL and SQLite      |
 
 Use a memory store for tests and for an app with one process. A second process does not see the
 records of a memory store. So with more than one process or server, use a Redis store or a SQL

@@ -8,8 +8,8 @@ and version 1 of the protocol in `protocol/` of this repository.
 
 The module has these packages:
 
-| Package                                                           | Contents                                                                      |
-| ----------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Package                                                                 | Contents                                                                      |
+| ----------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
 | `github.com/ember-workbench/ember-formwright/go/idempotency`            | The engine, the net/http middleware, the `Store` interface, the memory store. |
 | `github.com/ember-workbench/ember-formwright/go/idempotency/gin`        | The middleware for Gin (package `ginidem`).                                   |
 | `github.com/ember-workbench/ember-formwright/go/idempotency/echo`       | The middleware for Echo v5 (package `echoidem`).                              |
