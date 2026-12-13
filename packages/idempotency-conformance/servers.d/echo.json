@@ -1,5 +1,5 @@
 {
-  "$comment": "github.com/joegaudet/ember-formwright/go/idempotency/echo (package echoidem) on Echo v5, with the memory store. The app is in go/idempotency/internal/conformance/echo. The Echo v4 package (go/idempotency/echo4) has its own app: echo4.json.",
+  "$comment": "github.com/ember-workbench/ember-formwright/go/idempotency/echo (package echoidem) on Echo v5, with the memory store. The app is in go/idempotency/internal/conformance/echo. The Echo v4 package (go/idempotency/echo4) has its own app: echo4.json.",
   "name": "echo",
   "url": "http://127.0.0.1:4363",
   "cwd": "go/idempotency",

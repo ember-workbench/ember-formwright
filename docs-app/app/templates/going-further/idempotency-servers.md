@@ -20,21 +20,21 @@ newest major versions of its framework and of its language.
 | PHP        | Laravel, Symfony                                        | `formwright/idempotency-laravel`, `formwright/idempotency-symfony`        | Memory, Redis, a database table           |
 | Java       | Spring Boot                                             | `com.joegaudet.formwright:formwright-idempotency-spring-boot-starter`     | Memory, Redis, JDBC                       |
 | C#         | ASP.NET Core                                            | `Formwright.Idempotency` on NuGet                                         | Memory, Redis, Entity Framework Core      |
-| Go         | net/http, Gin, Echo                                     | `github.com/joegaudet/ember-formwright/go/idempotency`                    | Memory, Redis, PostgreSQL and SQLite      |
+| Go         | net/http, Gin, Echo                                     | `github.com/ember-workbench/ember-formwright/go/idempotency`                    | Memory, Redis, PostgreSQL and SQLite      |
 
 Use a memory store for tests and for an app with one process. A second process does not see the
 records of a memory store. So with more than one process or server, use a Redis store or a SQL
 store.
 
 The README of each package gives all of its options and stores:
-[TypeScript](https://github.com/joegaudet/ember-formwright/tree/main/packages/idempotency),
-[Ruby](https://github.com/joegaudet/ember-formwright/tree/main/ruby/formwright-idempotency),
-[Python](https://github.com/joegaudet/ember-formwright/tree/main/python/formwright-idempotency),
-[Laravel](https://github.com/joegaudet/ember-formwright/tree/main/php/formwright-idempotency-laravel),
-[Symfony](https://github.com/joegaudet/ember-formwright/tree/main/php/formwright-idempotency-symfony),
-[Spring Boot](https://github.com/joegaudet/ember-formwright/tree/main/java/formwright-idempotency-spring-boot-starter),
-[ASP.NET Core](https://github.com/joegaudet/ember-formwright/tree/main/dotnet/src/Formwright.Idempotency)
-and [Go](https://github.com/joegaudet/ember-formwright/tree/main/go/idempotency).
+[TypeScript](https://github.com/ember-workbench/ember-formwright/tree/main/packages/idempotency),
+[Ruby](https://github.com/ember-workbench/ember-formwright/tree/main/ruby/formwright-idempotency),
+[Python](https://github.com/ember-workbench/ember-formwright/tree/main/python/formwright-idempotency),
+[Laravel](https://github.com/ember-workbench/ember-formwright/tree/main/php/formwright-idempotency-laravel),
+[Symfony](https://github.com/ember-workbench/ember-formwright/tree/main/php/formwright-idempotency-symfony),
+[Spring Boot](https://github.com/ember-workbench/ember-formwright/tree/main/java/formwright-idempotency-spring-boot-starter),
+[ASP.NET Core](https://github.com/ember-workbench/ember-formwright/tree/main/dotnet/src/Formwright.Idempotency)
+and [Go](https://github.com/ember-workbench/ember-formwright/tree/main/go/idempotency).
 
 ## TypeScript
 
@@ -454,7 +454,7 @@ For more than one process, add `Formwright.Idempotency.Redis` (StackExchange.Red
 ## Go
 
 ```bash
-go get github.com/joegaudet/ember-formwright/go/idempotency
+go get github.com/ember-workbench/ember-formwright/go/idempotency
 ```
 
 Your build gets Gin, Echo or go-redis only when you import the package that uses it.
@@ -465,7 +465,7 @@ Your build gets Gin, Echo or go-redis only when you import the package that uses
 with `r.Use`. Put a middleware that recovers from a panic in front of it.
 
 ```go
-import "github.com/joegaudet/ember-formwright/go/idempotency"
+import "github.com/ember-workbench/ember-formwright/go/idempotency"
 
 options := idempotency.Options{
 	Store:    idempotency.NewMemoryStore(),
@@ -481,8 +481,8 @@ log.Fatal(http.ListenAndServe(":8080", app))
 import (
 	"github.com/gin-gonic/gin"
 
-	"github.com/joegaudet/ember-formwright/go/idempotency"
-	ginidem "github.com/joegaudet/ember-formwright/go/idempotency/gin"
+	"github.com/ember-workbench/ember-formwright/go/idempotency"
+	ginidem "github.com/ember-workbench/ember-formwright/go/idempotency/gin"
 )
 
 r := gin.New()
@@ -501,8 +501,8 @@ import (
 	"github.com/labstack/echo/v5"
 	"github.com/labstack/echo/v5/middleware"
 
-	"github.com/joegaudet/ember-formwright/go/idempotency"
-	echoidem "github.com/joegaudet/ember-formwright/go/idempotency/echo"
+	"github.com/ember-workbench/ember-formwright/go/idempotency"
+	echoidem "github.com/ember-workbench/ember-formwright/go/idempotency/echo"
 )
 
 e := echo.New()
@@ -583,5 +583,5 @@ one Redis.
 Each package exports its engine, which has no framework code. The READMEs of the TypeScript,
 Ruby, Python, PHP and Go packages show how to put the engine in a middleware of your own. Then
 run the conformance suite of
-[`@ember-formwright/idempotency-conformance`](https://github.com/joegaudet/ember-formwright/tree/main/packages/idempotency-conformance)
+[`@ember-formwright/idempotency-conformance`](https://github.com/ember-workbench/ember-formwright/tree/main/packages/idempotency-conformance)
 against a conformance app of your middleware.

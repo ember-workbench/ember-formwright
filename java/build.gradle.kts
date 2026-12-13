@@ -84,9 +84,9 @@ configure(subprojects.filter { it.name in published }) {
                 }
             }
             scm {
-                url.set("https://github.com/joegaudet/ember-formwright")
-                connection.set("scm:git:https://github.com/joegaudet/ember-formwright.git")
-                developerConnection.set("scm:git:ssh://git@github.com/joegaudet/ember-formwright.git")
+                url.set("https://github.com/ember-workbench/ember-formwright")
+                connection.set("scm:git:https://github.com/ember-workbench/ember-formwright.git")
+                developerConnection.set("scm:git:ssh://git@github.com/ember-workbench/ember-formwright.git")
             }
         }
     }

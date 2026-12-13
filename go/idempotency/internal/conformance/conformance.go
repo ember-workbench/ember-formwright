@@ -23,9 +23,9 @@ import (
 	_ "github.com/jackc/pgx/v5/stdlib" // The Postgres driver of the SQL store.
 	"github.com/redis/go-redis/v9"
 
-	"github.com/joegaudet/ember-formwright/go/idempotency"
-	"github.com/joegaudet/ember-formwright/go/idempotency/redisstore"
-	"github.com/joegaudet/ember-formwright/go/idempotency/sqlstore"
+	"github.com/ember-workbench/ember-formwright/go/idempotency"
+	"github.com/ember-workbench/ember-formwright/go/idempotency/redisstore"
+	"github.com/ember-workbench/ember-formwright/go/idempotency/sqlstore"
 )
 
 // Profile returns the options of the profile in FW_IDEM_PROFILE, with no store and no scope.

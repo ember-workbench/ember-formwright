@@ -12,8 +12,8 @@ import (
 	"github.com/labstack/echo/v4"
 	"github.com/labstack/echo/v4/middleware"
 
-	"github.com/joegaudet/ember-formwright/go/idempotency"
-	echoidem "github.com/joegaudet/ember-formwright/go/idempotency/echo4"
+	"github.com/ember-workbench/ember-formwright/go/idempotency"
+	echoidem "github.com/ember-workbench/ember-formwright/go/idempotency/echo4"
 )
 
 const key = `"8e03978e-40d5-43e8-bc93-6894a57f9324"`

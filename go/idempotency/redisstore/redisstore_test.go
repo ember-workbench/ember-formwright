@@ -10,9 +10,9 @@ import (
 	"github.com/alicebob/miniredis/v2"
 	"github.com/redis/go-redis/v9"
 
-	"github.com/joegaudet/ember-formwright/go/idempotency"
-	"github.com/joegaudet/ember-formwright/go/idempotency/redisstore"
-	"github.com/joegaudet/ember-formwright/go/idempotency/storetest"
+	"github.com/ember-workbench/ember-formwright/go/idempotency"
+	"github.com/ember-workbench/ember-formwright/go/idempotency/redisstore"
+	"github.com/ember-workbench/ember-formwright/go/idempotency/storetest"
 )
 
 // TestRedisStoreOnMiniredis runs the store suite on an in-process Redis, so it needs no

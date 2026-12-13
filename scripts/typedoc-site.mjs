@@ -175,7 +175,7 @@ export function load(app) {
       about: {
         '@type': 'SoftwareSourceCode',
         name: 'Formwright',
-        codeRepository: 'https://github.com/joegaudet/ember-formwright',
+        codeRepository: 'https://github.com/ember-workbench/ember-formwright',
         programmingLanguage: 'TypeScript',
       },
       author: { '@type': 'Person', name: 'Joe Gaudet', url: 'https://joegaudet.com/' },

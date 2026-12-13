@@ -1,5 +1,5 @@
 {
-  "$comment": "github.com/joegaudet/ember-formwright/go/idempotency on net/http, with the Redis store (redisstore). The app is in go/idempotency/internal/conformance/nethttp.",
+  "$comment": "github.com/ember-workbench/ember-formwright/go/idempotency on net/http, with the Redis store (redisstore). The app is in go/idempotency/internal/conformance/nethttp.",
   "name": "nethttp-redis",
   "url": "http://127.0.0.1:4461",
   "cwd": "go/idempotency",

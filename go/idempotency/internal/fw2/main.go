@@ -28,9 +28,9 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/labstack/echo/v5"
 
-	"github.com/joegaudet/ember-formwright/go/idempotency"
-	echoidem "github.com/joegaudet/ember-formwright/go/idempotency/echo"
-	ginidem "github.com/joegaudet/ember-formwright/go/idempotency/gin"
+	"github.com/ember-workbench/ember-formwright/go/idempotency"
+	echoidem "github.com/ember-workbench/ember-formwright/go/idempotency/echo"
+	ginidem "github.com/ember-workbench/ember-formwright/go/idempotency/gin"
 )
 
 func main() {

@@ -33,7 +33,7 @@ function title(name: string): string {
       <a href="https://ember-workbench.dev/formwright/">Home</a>
       <a href="https://ember-workbench.dev/formwright/demo/">Demo</a>
       <a href="https://ember-workbench.dev/formwright/api/">API</a>
-      <a href="https://github.com/joegaudet/ember-formwright">GitHub</a>
+      <a href="https://github.com/ember-workbench/ember-formwright">GitHub</a>
     </nav>
   </header>
 

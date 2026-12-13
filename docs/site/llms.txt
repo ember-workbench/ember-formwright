@@ -69,5 +69,5 @@ The same middleware is also ready for Ruby (Rails, Rack), Python (Django, FastAP
   by the whole API reference as Markdown
 - [api.json](https://ember-workbench.dev/formwright/api/api.json): the API reference as
   TypeDoc's JSON model, for tools
-- [README](https://github.com/joegaudet/ember-formwright#readme): install and usage
-- [Migrating from ember-foxy-forms](https://github.com/joegaudet/ember-formwright/blob/main/MIGRATION.md)
+- [README](https://github.com/ember-workbench/ember-formwright#readme): install and usage
+- [Migrating from ember-foxy-forms](https://github.com/ember-workbench/ember-formwright/blob/main/MIGRATION.md)
