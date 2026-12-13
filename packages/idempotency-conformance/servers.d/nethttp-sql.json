@@ -1,5 +1,5 @@
 {
-  "$comment": "github.com/joegaudet/ember-formwright/go/idempotency on net/http, with the SQL store (sqlstore) on Postgres. The app creates the table idempotency_records when it is missing. The app is in go/idempotency/internal/conformance/nethttp.",
+  "$comment": "github.com/ember-workbench/ember-formwright/go/idempotency on net/http, with the SQL store (sqlstore) on Postgres. The app creates the table idempotency_records when it is missing. The app is in go/idempotency/internal/conformance/nethttp.",
   "name": "nethttp-sql",
   "url": "http://127.0.0.1:4561",
   "cwd": "go/idempotency",

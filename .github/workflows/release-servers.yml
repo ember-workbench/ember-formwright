@@ -135,7 +135,7 @@ jobs:
       - name: Ask the Go module proxy for the new version
         run: >-
           curl -fsS
-          "https://proxy.golang.org/github.com/joegaudet/ember-formwright/go/idempotency/@v/v${{ needs.check.outputs.version }}.info"
+          "https://proxy.golang.org/github.com/ember-workbench/ember-formwright/go/idempotency/@v/v${{ needs.check.outputs.version }}.info"
 
   github:
     needs: [check, php, java, dotnet, go]

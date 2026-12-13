@@ -25,7 +25,7 @@ sqlalchemy = ["sqlalchemy>=2.0"]
 
 [project.urls]
 Homepage = "https://ember-workbench.dev/formwright/"
-Source = "https://github.com/joegaudet/ember-formwright/tree/main/python/formwright-idempotency"
+Source = "https://github.com/ember-workbench/ember-formwright/tree/main/python/formwright-idempotency"
 
 [dependency-groups]
 dev = [

@@ -1,4 +1,4 @@
-module github.com/joegaudet/ember-formwright/go/idempotency
+module github.com/ember-workbench/ember-formwright/go/idempotency
 
 go 1.26.0
 

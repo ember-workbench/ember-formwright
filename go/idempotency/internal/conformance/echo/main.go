@@ -11,9 +11,9 @@ import (
 	"github.com/labstack/echo/v5"
 	"github.com/labstack/echo/v5/middleware"
 
-	"github.com/joegaudet/ember-formwright/go/idempotency"
-	echoidem "github.com/joegaudet/ember-formwright/go/idempotency/echo"
-	"github.com/joegaudet/ember-formwright/go/idempotency/internal/conformance"
+	"github.com/ember-workbench/ember-formwright/go/idempotency"
+	echoidem "github.com/ember-workbench/ember-formwright/go/idempotency/echo"
+	"github.com/ember-workbench/ember-formwright/go/idempotency/internal/conformance"
 )
 
 func main() {

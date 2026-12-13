@@ -57,7 +57,7 @@ lost response saves one time. See [Idempotent submits](../going-further/idempote
 Formwright is its successor. The ideas stay the same. But Formwright uses named arguments only
 (`@for="name"`, not positional params). It uses `.gts` imports instead of globally resolved
 components, and any Standard Schema validator. The
-[migration guide](https://github.com/joegaudet/ember-formwright/blob/main/MIGRATION.md) maps every
+[migration guide](https://github.com/ember-workbench/ember-formwright/blob/main/MIGRATION.md) maps every
 old component and argument to its replacement.
 
 </div>

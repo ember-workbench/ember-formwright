@@ -8,22 +8,22 @@ and version 1 of the protocol in `protocol/` of this repository.
 
 The module has these packages:
 
-| Package                                                           | Contents                                                                      |
-| ----------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| `github.com/joegaudet/ember-formwright/go/idempotency`            | The engine, the net/http middleware, the `Store` interface, the memory store. |
-| `github.com/joegaudet/ember-formwright/go/idempotency/gin`        | The middleware for Gin (package `ginidem`).                                   |
-| `github.com/joegaudet/ember-formwright/go/idempotency/echo`       | The middleware for Echo v5 (package `echoidem`).                              |
-| `github.com/joegaudet/ember-formwright/go/idempotency/echo4`      | The middleware for Echo v4 (package `echoidem`).                              |
-| `github.com/joegaudet/ember-formwright/go/idempotency/redisstore` | A store on Redis, with go-redis v9.                                           |
-| `github.com/joegaudet/ember-formwright/go/idempotency/sqlstore`   | A store on `database/sql`, for Postgres and SQLite.                           |
-| `github.com/joegaudet/ember-formwright/go/idempotency/storetest`  | The shared test suite of a store. Run it on a store of your own.              |
+| Package                                                                 | Contents                                                                      |
+| ----------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `github.com/ember-workbench/ember-formwright/go/idempotency`            | The engine, the net/http middleware, the `Store` interface, the memory store. |
+| `github.com/ember-workbench/ember-formwright/go/idempotency/gin`        | The middleware for Gin (package `ginidem`).                                   |
+| `github.com/ember-workbench/ember-formwright/go/idempotency/echo`       | The middleware for Echo v5 (package `echoidem`).                              |
+| `github.com/ember-workbench/ember-formwright/go/idempotency/echo4`      | The middleware for Echo v4 (package `echoidem`).                              |
+| `github.com/ember-workbench/ember-formwright/go/idempotency/redisstore` | A store on Redis, with go-redis v9.                                           |
+| `github.com/ember-workbench/ember-formwright/go/idempotency/sqlstore`   | A store on `database/sql`, for Postgres and SQLite.                           |
+| `github.com/ember-workbench/ember-formwright/go/idempotency/storetest`  | The shared test suite of a store. Run it on a store of your own.              |
 
 ## Install
 
 The module needs Go 1.26 or later. CI tests it on Go 1.26 and Go 1.27 (see Tests).
 
 ```bash
-go get github.com/joegaudet/ember-formwright/go/idempotency
+go get github.com/ember-workbench/ember-formwright/go/idempotency
 ```
 
 Your build gets Gin, Echo or go-redis only when you import the sub-package that uses it.
@@ -34,7 +34,7 @@ Wrap the handler. Put a middleware that recovers from a panic in front of it. Wi
 middleware, net/http closes the connection on a panic.
 
 ```go
-import "github.com/joegaudet/ember-formwright/go/idempotency"
+import "github.com/ember-workbench/ember-formwright/go/idempotency"
 
 options := idempotency.Options{
 	Store:    idempotency.NewMemoryStore(),
@@ -58,8 +58,8 @@ Put `gin.Recovery` in front of the middleware. The default scope is the user tha
 import (
 	"github.com/gin-gonic/gin"
 
-	"github.com/joegaudet/ember-formwright/go/idempotency"
-	ginidem "github.com/joegaudet/ember-formwright/go/idempotency/gin"
+	"github.com/ember-workbench/ember-formwright/go/idempotency"
+	ginidem "github.com/ember-workbench/ember-formwright/go/idempotency/gin"
 )
 
 r := gin.New()
@@ -81,8 +81,8 @@ import (
 	"github.com/labstack/echo/v5"
 	"github.com/labstack/echo/v5/middleware"
 
-	"github.com/joegaudet/ember-formwright/go/idempotency"
-	echoidem "github.com/joegaudet/ember-formwright/go/idempotency/echo"
+	"github.com/ember-workbench/ember-formwright/go/idempotency"
+	echoidem "github.com/ember-workbench/ember-formwright/go/idempotency/echo"
 )
 
 e := echo.New()
@@ -98,7 +98,7 @@ A handler that returns an error releases the record. The error then goes to the 
 handler of Echo, so a retry runs the handler again. This is also true for an `*echo.HTTPError`.
 To save an error response, for example a 422, write it with `c.JSON` and return `nil`.
 
-For Echo v4, import `github.com/joegaudet/ember-formwright/go/idempotency/echo4`. Its `Scope`
+For Echo v4, import `github.com/ember-workbench/ember-formwright/go/idempotency/echo4`. Its `Scope`
 takes an `echo.Context`. The logger of Echo v4 is not a `slog` logger. Give a `*slog.Logger`
 of your own, or keep the default.
 
@@ -172,7 +172,7 @@ It deletes the expired records during a claim, at most one time each second.
 import (
 	"github.com/redis/go-redis/v9"
 
-	"github.com/joegaudet/ember-formwright/go/idempotency/redisstore"
+	"github.com/ember-workbench/ember-formwright/go/idempotency/redisstore"
 )
 
 options, err := redis.ParseURL(os.Getenv("REDIS_URL"))
@@ -197,7 +197,7 @@ import (
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 
-	"github.com/joegaudet/ember-formwright/go/idempotency/sqlstore"
+	"github.com/ember-workbench/ember-formwright/go/idempotency/sqlstore"
 )
 
 db, err := sql.Open("pgx", os.Getenv("DATABASE_URL"))

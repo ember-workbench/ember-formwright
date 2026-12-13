@@ -126,7 +126,7 @@ has the details.
 **A new package** cannot publish through OIDC until its name is on npm: npm sets a trusted
 publisher only for a name that exists. Before the version PR that adds the package merges, claim
 the name from your laptop with `node scripts/release-kit/claim.mjs <name> --yes`. It publishes a
-deprecated 0.0.0 stub with 2FA, and sets `joegaudet/ember-formwright` / `release.yml` as the
+deprecated 0.0.0 stub with 2FA, and sets `ember-workbench/ember-formwright` / `release.yml` as the
 trusted publisher. The tag release then publishes the first real version through OIDC.
 
 The version PR is opened by a GitHub App, not `GITHUB_TOKEN`: GitHub runs no workflows for
@@ -151,7 +151,7 @@ of the package before the tag:
 - Ruby: `ruby/formwright-idempotency/lib/formwright/idempotency/version.rb`
 - Python: `python/formwright-idempotency/pyproject.toml`
 
-The trusted publisher on RubyGems.org and on PyPI names `joegaudet/ember-formwright`,
+The trusted publisher on RubyGems.org and on PyPI names `ember-workbench/ember-formwright`,
 `release.yml` and the environment `release`. `scripts/release-kit/README.md` gives the forms.
 
 **PHP, Java, C# and Go** release on a tag of their own, through `release-servers.yml`. The kit does

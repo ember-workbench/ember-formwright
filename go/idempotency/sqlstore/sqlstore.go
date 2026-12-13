@@ -18,7 +18,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/joegaudet/ember-formwright/go/idempotency"
+	"github.com/ember-workbench/ember-formwright/go/idempotency"
 )
 
 // Dialect is the SQL dialect of the database.
