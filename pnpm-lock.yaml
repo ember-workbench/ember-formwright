@@ -1345,6 +1345,12 @@ importers:
       '@ember-formwright/warp-drive':
         specifier: workspace:*
         version: link:../packages/warp-drive
+      '@ember-joinery/ember':
+        specifier: ^1.1.0
+        version: 1.1.0(@babel/core@7.29.7)(@glimmer/component@2.2.1)(@glint/template@1.9.0)(ember-resources@7.1.0(@glimmer/component@2.2.1)(@glint/template@1.9.0))(ember-source@7.3.1(@glimmer/component@2.2.1))
+      '@ember-joinery/formwright':
+        specifier: ^1.1.0
+        version: 1.1.0(@babel/core@7.29.7)(@ember-formwright/ember@packages+ember)(@ember-formwright/test-support@packages+test-support)(@ember-joinery/ember@1.1.0(@babel/core@7.29.7)(@glimmer/component@2.2.1)(@glint/template@1.9.0)(ember-resources@7.1.0(@glimmer/component@2.2.1)(@glint/template@1.9.0))(ember-source@7.3.1(@glimmer/component@2.2.1)))(@ember/test-helpers@5.7.0(@babel/core@7.29.7))(@glimmer/component@2.2.1)(@glint/template@1.9.0)(ember-resources@7.1.0(@glimmer/component@2.2.1)(@glint/template@1.9.0))(ember-source@7.3.1(@glimmer/component@2.2.1))
       '@ember/app-tsconfig':
         specifier: ^2.0.0
         version: 2.1.0
@@ -2330,6 +2336,25 @@ packages:
     peerDependencies:
       '@glimmer/component': '>= 2.0.0'
       ember-source: '>= 6.12.0'
+
+  '@ember-joinery/formwright@1.1.0':
+    resolution: {integrity: sha512-4tlfrE7TgrF2wZrbqq2VJVPT459/ecHe0X+cEx4avp5P8Z1FKbmpqx4EdRPqm4romEQWAoDYXZbmPDr8wWt22g==}
+    engines: {node: '>=22.12.0'}
+    peerDependencies:
+      '@ember-formwright/ember': workspace:*
+      '@ember-formwright/test-support': workspace:*
+      '@ember-joinery/ember': ^1.1.0
+      '@ember-joinery/test-support': ^1.1.0
+      '@ember/test-helpers': '>= 5.0.0'
+      '@glimmer/component': '>= 2.0.0'
+      ember-source: '>= 6.12.0'
+    peerDependenciesMeta:
+      '@ember-formwright/test-support':
+        optional: true
+      '@ember-joinery/test-support':
+        optional: true
+      '@ember/test-helpers':
+        optional: true
 
   '@ember-joinery/primitives@1.1.0':
     resolution: {integrity: sha512-k+ZNaN/66S5S0XO4amYTb0l7g4Slsyc2vuCB+lz1NaCK3hYXj16xDi/JykGjmWqvrYycmKSFDzYy+H22DmoAbQ==}
@@ -10645,6 +10670,28 @@ snapshots:
       decorator-transforms: 2.4.0(@babel/core@7.29.7)
       ember-source: 7.3.1(@glimmer/component@2.2.1)
       lucide: 0.474.0
+    transitivePeerDependencies:
+      - '@babel/core'
+      - '@glint/template'
+      - '@switchyard-ts/graph'
+      - ember-resources
+      - supports-color
+
+  '@ember-joinery/formwright@1.1.0(@babel/core@7.29.7)(@ember-formwright/ember@packages+ember)(@ember-formwright/test-support@packages+test-support)(@ember-joinery/ember@1.1.0(@babel/core@7.29.7)(@glimmer/component@2.2.1)(@glint/template@1.9.0)(ember-resources@7.1.0(@glimmer/component@2.2.1)(@glint/template@1.9.0))(ember-source@7.3.1(@glimmer/component@2.2.1)))(@ember/test-helpers@5.7.0(@babel/core@7.29.7))(@glimmer/component@2.2.1)(@glint/template@1.9.0)(ember-resources@7.1.0(@glimmer/component@2.2.1)(@glint/template@1.9.0))(ember-source@7.3.1(@glimmer/component@2.2.1))':
+    dependencies:
+      '@ember-formwright/ember': link:packages/ember
+      '@ember-joinery/ember': 1.1.0(@babel/core@7.29.7)(@glimmer/component@2.2.1)(@glint/template@1.9.0)(ember-resources@7.1.0(@glimmer/component@2.2.1)(@glint/template@1.9.0))(ember-source@7.3.1(@glimmer/component@2.2.1))
+      '@ember-joinery/primitives': 1.1.0(@babel/core@7.29.7)(@glimmer/component@2.2.1)(@glint/template@1.9.0)(ember-resources@7.1.0(@glimmer/component@2.2.1)(@glint/template@1.9.0))(ember-source@7.3.1(@glimmer/component@2.2.1))
+      '@embroider/addon-shim': 1.10.3
+      '@glimmer/component': 2.2.1
+      '@sindresorhus/is': 8.1.0
+      decorator-transforms: 2.4.0(@babel/core@7.29.7)
+      ember-modifier: 4.3.0(@babel/core@7.29.7)
+      ember-source: 7.3.1(@glimmer/component@2.2.1)
+      lucide: 0.474.0
+    optionalDependencies:
+      '@ember-formwright/test-support': link:packages/test-support
+      '@ember/test-helpers': 5.7.0(@babel/core@7.29.7)
     transitivePeerDependencies:
       - '@babel/core'
       - '@glint/template'

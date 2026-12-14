@@ -35,6 +35,8 @@
     "@ember-formwright/test-support": "workspace:*",
     "@ember-formwright/tiptap": "workspace:*",
     "@ember-formwright/warp-drive": "workspace:*",
+    "@ember-joinery/ember": "^1.1.0",
+    "@ember-joinery/formwright": "^1.1.0",
     "@ember/app-tsconfig": "^2.0.0",
     "@ember/optional-features": "^3.0.0",
     "@ember/test-helpers": "^5.7.0",

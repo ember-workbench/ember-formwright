@@ -1,10 +1,13 @@
 import compatModules from '@embroider/virtual/compat-modules'
 import { startJig } from '@jig-ts/ember'
+import { setupJoineryForms } from '@ember-joinery/formwright'
 import App from 'test-app/app'
 import config from 'test-app/config/environment'
-// Only the stories page gets the look of Joinery. The app and its tests keep Formwright's theme.
-import './joinery-tokens.css'
-import './joinery-formwright.css'
+// Only the stories page gets Joinery. The app and its tests keep Formwright's theme and layout.
+import '@ember-joinery/ember/tokens.css'
+import '@ember-joinery/ember/joinery.css'
+
+setupJoineryForms()
 
 void startJig({
   App,
