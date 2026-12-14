@@ -60,7 +60,7 @@ test('an Ember component links to its .gts source, not the emitted declarations'
   const page = read('docs/api/interfaces/_ember-formwright_ember.FormState.html')
   assert.match(
     page,
-    /href="https:\/\/github.com\/joegaudet\/ember-formwright\/blob\/[^/]+\/packages\/ember\/src\/components\/form.gts#L\d+"/,
+    /href="https:\/\/github.com\/ember-workbench\/ember-formwright\/blob\/[^/]+\/packages\/ember\/src\/components\/form.gts#L\d+"/,
   )
   assert.doesNotMatch(page, /\.d\.ts/)
 })
