@@ -1,5 +1,5 @@
 {
-  "$comment": "github.com/joegaudet/ember-formwright/go/idempotency/gin (package ginidem) on Gin, with the memory store. The app is in go/idempotency/internal/conformance/gin.",
+  "$comment": "github.com/ember-workbench/ember-formwright/go/idempotency/gin (package ginidem) on Gin, with the memory store. The app is in go/idempotency/internal/conformance/gin.",
   "name": "gin",
   "url": "http://127.0.0.1:4362",
   "cwd": "go/idempotency",

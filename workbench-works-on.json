@@ -1,7 +1,7 @@
 {
   "tool": "ember-formwright",
   "name": "Formwright",
-  "repo": "https://github.com/joegaudet/ember-formwright",
+  "repo": "https://github.com/ember-workbench/ember-formwright",
   "branch": "main",
   "accent": [
     "#4f46e5",
@@ -229,16 +229,16 @@
         },
         {
           "host": "go",
-          "package": "github.com/joegaudet/ember-formwright/go/idempotency",
+          "package": "github.com/ember-workbench/ember-formwright/go/idempotency",
           "registry": "go",
           "version": null,
           "path": "go/idempotency",
-          "install": "go get github.com/joegaudet/ember-formwright/go/idempotency",
+          "install": "go get github.com/ember-workbench/ember-formwright/go/idempotency",
           "note": "Gives a net/http middleware, and the sub-packages gin and echo for Gin and Echo.",
           "guide": "guide/going-further/idempotency-servers.md#go",
           "snippet": {
             "language": "go",
-            "code": "import \"github.com/joegaudet/ember-formwright/go/idempotency\"\n\noptions := idempotency.Options{\n\tStore:    idempotency.NewMemoryStore(),\n\tRequired: idempotency.RequirePaths(\"/payments\"),\n}\napp := recoverer(idempotency.Middleware(options)(handler))\nlog.Fatal(http.ListenAndServe(\":8080\", app))"
+            "code": "import \"github.com/ember-workbench/ember-formwright/go/idempotency\"\n\noptions := idempotency.Options{\n\tStore:    idempotency.NewMemoryStore(),\n\tRequired: idempotency.RequirePaths(\"/payments\"),\n}\napp := recoverer(idempotency.Middleware(options)(handler))\nlog.Fatal(http.ListenAndServe(\":8080\", app))"
           }
         }
       ]

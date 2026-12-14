@@ -13,11 +13,11 @@
   "author": "Joe Gaudet <joe@joegaudet.com>",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/joegaudet/ember-formwright.git",
+    "url": "git+https://github.com/ember-workbench/ember-formwright.git",
     "directory": "packages/cli"
   },
   "homepage": "https://ember-workbench.dev/formwright/guide/getting-started/copy.md",
-  "bugs": "https://github.com/joegaudet/ember-formwright/issues",
+  "bugs": "https://github.com/ember-workbench/ember-formwright/issues",
   "type": "module",
   "bin": {
     "ember-formwright": "./bin/ember-formwright.mjs"

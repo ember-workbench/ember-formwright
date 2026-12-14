@@ -21,7 +21,7 @@ import (
 
 	"github.com/redis/go-redis/v9"
 
-	"github.com/joegaudet/ember-formwright/go/idempotency"
+	"github.com/ember-workbench/ember-formwright/go/idempotency"
 )
 
 // DefaultPrefix is the default prefix of each Redis key.

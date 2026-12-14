@@ -13,9 +13,9 @@ import (
 	_ "github.com/jackc/pgx/v5/stdlib"
 	_ "modernc.org/sqlite"
 
-	"github.com/joegaudet/ember-formwright/go/idempotency"
-	"github.com/joegaudet/ember-formwright/go/idempotency/sqlstore"
-	"github.com/joegaudet/ember-formwright/go/idempotency/storetest"
+	"github.com/ember-workbench/ember-formwright/go/idempotency"
+	"github.com/ember-workbench/ember-formwright/go/idempotency/sqlstore"
+	"github.com/ember-workbench/ember-formwright/go/idempotency/storetest"
 )
 
 type fakeClock struct {

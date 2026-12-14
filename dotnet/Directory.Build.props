@@ -10,7 +10,7 @@
     <Authors>Joe Gaudet</Authors>
     <Company>Ember Workbench</Company>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <RepositoryUrl>https://github.com/joegaudet/ember-formwright</RepositoryUrl>
+    <RepositoryUrl>https://github.com/ember-workbench/ember-formwright</RepositoryUrl>
     <PackageProjectUrl>https://ember-workbench.dev/formwright/guide/going-further/idempotency.md</PackageProjectUrl>
   </PropertyGroup>
   <!--

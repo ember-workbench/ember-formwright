@@ -15,7 +15,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/joegaudet/ember-formwright/go/idempotency"
+	"github.com/ember-workbench/ember-formwright/go/idempotency"
 )
 
 // Options are the options of [New]. They are the options of [idempotency.Options], with a

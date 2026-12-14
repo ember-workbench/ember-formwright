@@ -17,7 +17,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/joegaudet/ember-formwright/go/idempotency"
+	"github.com/ember-workbench/ember-formwright/go/idempotency"
 )
 
 // Harness is one store under test, with a clock that the suite can move.

@@ -10,10 +10,10 @@ const WorkbenchFooter = <template>
 <li><a href="https://ember-workbench.dev/formwright/stories/">Stories</a></li>
 <li><a href="https://ember-workbench.dev/formwright/demo/">Demo</a></li>
 <li><a href="https://ember-workbench.dev/formwright/api/">API</a></li>
-<li><a href="https://github.com/joegaudet/ember-formwright">GitHub</a></li>
+<li><a href="https://github.com/ember-workbench/ember-formwright">GitHub</a></li>
 <li><a href="https://ember-workbench.dev/formwright/llms.txt">llms.txt</a></li>
-<li><a href="https://github.com/joegaudet/ember-formwright/blob/main/MIGRATION.md">Migration guide</a></li>
-<li><a href="https://github.com/joegaudet/ember-formwright/blob/main/CONTRIBUTING.md">Contributing</a></li>
+<li><a href="https://github.com/ember-workbench/ember-formwright/blob/main/MIGRATION.md">Migration guide</a></li>
+<li><a href="https://github.com/ember-workbench/ember-formwright/blob/main/CONTRIBUTING.md">Contributing</a></li>
 </ul>
 </div>
 <div class="wb-family">

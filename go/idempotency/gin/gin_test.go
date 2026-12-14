@@ -10,8 +10,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/joegaudet/ember-formwright/go/idempotency"
-	ginidem "github.com/joegaudet/ember-formwright/go/idempotency/gin"
+	"github.com/ember-workbench/ember-formwright/go/idempotency"
+	ginidem "github.com/ember-workbench/ember-formwright/go/idempotency/gin"
 )
 
 const key = `"8e03978e-40d5-43e8-bc93-6894a57f9324"`
