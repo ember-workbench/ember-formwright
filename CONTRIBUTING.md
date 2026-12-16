@@ -207,7 +207,7 @@ and its tests keep Formwright's own theme.
 `docs/social-card.html` is the source of `docs/site/social-card.png`.
 
 The plan is a skillsaw page in `docs/prd/`, with the knowledge base `docs/index.html` (see
-"Plans and decisions" in CLAUDE.md). `pages.yml` copies them into `docs/` of the site, so the
+"Plans and decisions" in AGENTS.md). `pages.yml` copies them into `docs/` of the site, so the
 knowledge base is at https://ember-workbench.dev/formwright/docs/index.html.
 
 The **API reference** at `/formwright/api/` is generated: TypeDoc builds it from the
