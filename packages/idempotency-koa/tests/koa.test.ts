@@ -207,6 +207,59 @@ describe('idempotency() for Koa', () => {
     assert.equal(await retry.text(), 'Accepted')
   })
 
+  const bodies: Array<[string, Route, string]> = [
+    ['a string', ctx => void (ctx.body = 'plain text'), 'plain text'],
+    ['a buffer', ctx => void (ctx.body = Buffer.from('raw bytes')), 'raw bytes'],
+    ['a blob', ctx => void (ctx.body = new Blob(['blob bytes'])), 'blob bytes'],
+    ['a fetch response', ctx => void (ctx.body = new Response('web response')), 'web response'],
+    ['a web stream', ctx => void (ctx.body = new Response('web stream').body), 'web stream'],
+  ]
+  for (const [name, route, text] of bodies) {
+    test(`${name} body is saved and replayed`, async () => {
+      const a = await app({}, route)
+      const first = await a.post()
+      assert.equal(await first.text(), text)
+      const retry = await a.post()
+      assert.equal(retry.headers.get('idempotent-replayed'), 'true')
+      assert.equal(await retry.text(), text)
+      assert.equal(a.count, 1)
+    })
+  }
+
+  test('a stream body keeps its content-length', async () => {
+    const a = await app({}, ctx => {
+      ctx.set('Content-Length', '12')
+      ctx.body = Readable.from(['id,qty\n', '41,1\n'])
+    })
+    const first = await a.post()
+    assert.equal(first.headers.get('content-length'), '12')
+    assert.equal(await first.text(), 'id,qty\n41,1\n')
+  })
+
+  test('a 204 status replays with no body', async () => {
+    const a = await app({}, ctx => {
+      ctx.status = 204
+    })
+    const first = await a.post()
+    assert.equal(first.status, 204)
+    const retry = await a.post()
+    assert.equal(retry.status, 204)
+    assert.equal(retry.headers.get('idempotent-replayed'), 'true')
+    assert.equal(await retry.text(), '')
+    assert.equal(a.count, 1)
+  })
+
+  test('a handler that writes the Node.js response itself releases the key', async () => {
+    const a = await app({}, ctx => {
+      ctx.respond = false
+      ctx.res.statusCode = 201
+      ctx.res.end('raw')
+    })
+    assert.equal(await (await a.post()).text(), 'raw')
+    assert.equal(await (await a.post()).text(), 'raw')
+    assert.equal(a.count, 2)
+  })
+
   test('a multipart parser after the middleware gets the whole file, and a new boundary is a replay', async () => {
     let count = 0
     const koa = new Koa()

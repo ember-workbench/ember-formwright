@@ -59,6 +59,27 @@ const one = (value: string | readonly string[] | undefined) =>
 
 const report = (error: unknown) => console.error('[idempotency] The store failed.', error)
 
+/** The input of `engine.begin` for one request. */
+function beginInput<C extends KoaContextLike>(
+  ctx: C,
+  engine: IdempotencyEngine,
+  scope: (ctx: C) => string | null | undefined | Promise<string | null | undefined>,
+) {
+  const { req } = ctx
+  const query = ctx.originalUrl.indexOf('?')
+  const length = one(req.headers['content-length'])
+  return {
+    method: ctx.method,
+    path: query < 0 ? ctx.originalUrl : ctx.originalUrl.slice(0, query),
+    target: ctx.originalUrl,
+    key: one(req.headers['idempotency-key']),
+    contentType: one(req.headers['content-type']),
+    contentLength: length === undefined ? null : Number(length),
+    scope: async () => defaultScope(await scope(ctx), one(req.headers.authorization)),
+    body: () => readNodeBody(req, engine.maxBodyBytes),
+  }
+}
+
 /**
  * A Koa middleware that runs each POST and PATCH with an `Idempotency-Key` one time. Mount it
  * before the body parser and the routes. It reads the raw body, then gives the same stream to
@@ -80,19 +101,7 @@ export function idempotency<C extends KoaContextLike = KoaContextLike>(
   const engine = new IdempotencyEngine(options)
   const scope = options.scope ?? ((ctx: C) => userId(ctx.state?.user))
   return async (ctx, next) => {
-    const { req } = ctx
-    const query = ctx.originalUrl.indexOf('?')
-    const length = one(req.headers['content-length'])
-    const begin = await engine.begin({
-      method: ctx.method,
-      path: query < 0 ? ctx.originalUrl : ctx.originalUrl.slice(0, query),
-      target: ctx.originalUrl,
-      key: one(req.headers['idempotency-key']),
-      contentType: one(req.headers['content-type']),
-      contentLength: length === undefined ? null : Number(length),
-      scope: async () => defaultScope(await scope(ctx), one(req.headers.authorization)),
-      body: () => readNodeBody(req, engine.maxBodyBytes),
-    })
+    const begin = await engine.begin(beginInput(ctx, engine, scope))
     if (begin.action === 'pass') {
       await next()
       return
@@ -135,21 +144,7 @@ async function keep(engine: IdempotencyEngine, ticket: Ticket, ctx: KoaContextLi
     return
   }
   const status = ctx.status
-  let body = ctx.body
-  if (body === null || body === undefined) {
-    if (!EMPTY.has(status)) {
-      // Koa sends the status text. The middleware sets it now, so the save has it.
-      body = ctx.req.httpVersionMajor >= 2 ? String(status) : ctx.message || String(status)
-      ctx.body = body
-      ctx.status = status
-    }
-  }
-  if (body instanceof Blob) {
-    body = Buffer.from(await body.arrayBuffer())
-    ctx.body = body
-  }
-  if (body instanceof Response) body = body.body
-  if (body instanceof ReadableStream) body = Readable.fromWeb(body as never)
+  const body = await nodeBody(ctx, textBody(ctx, status))
   const finish = (bytes: Uint8Array) =>
     engine.finish(ticket, { status, headers: headersOf(ctx.res), body: bytes }).catch(report)
   if (isStream(body)) {
@@ -160,13 +155,39 @@ async function keep(engine: IdempotencyEngine, ticket: Ticket, ctx: KoaContextLi
     if (length !== undefined) ctx.set('Content-Length', String(length))
     return
   }
-  let bytes: Uint8Array
-  if (EMPTY.has(status) || body === null || body === undefined) bytes = new Uint8Array(0)
-  else if (is.buffer(body)) bytes = body
-  else if (is.string(body)) bytes = Buffer.from(body)
+  await finish(bytesOf(status, body))
+}
+
+/** The body, or for a status with no body the status text that Koa sends. */
+function textBody(ctx: KoaContextLike, status: number): unknown {
+  const body = ctx.body
+  if ((body !== null && body !== undefined) || EMPTY.has(status)) return body
+  // Koa sends the status text. The middleware sets it now, so the save has it.
+  const text = ctx.req.httpVersionMajor >= 2 ? String(status) : ctx.message || String(status)
+  ctx.body = text
+  ctx.status = status
+  return text
+}
+
+/** Changes a Blob or a web stream body into a Buffer or a Node.js stream, as Koa does. */
+async function nodeBody(ctx: KoaContextLike, body: unknown): Promise<unknown> {
+  let result = body
+  if (result instanceof Blob) {
+    result = Buffer.from(await result.arrayBuffer())
+    ctx.body = result
+  }
+  if (result instanceof Response) result = result.body
+  if (result instanceof ReadableStream) result = Readable.fromWeb(result as never)
+  return result
+}
+
+/** The bytes that Koa sends for a body that is not a stream. */
+function bytesOf(status: number, body: unknown): Uint8Array {
+  if (EMPTY.has(status) || body === null || body === undefined) return new Uint8Array(0)
+  if (is.buffer(body)) return body
+  if (is.string(body)) return Buffer.from(body)
   // Koa sends each other body as JSON.
-  else bytes = Buffer.from(JSON.stringify(body) ?? '')
-  await finish(bytes)
+  return Buffer.from(JSON.stringify(body) ?? '')
 }
 
 function headersOf(res: ServerResponse): Array<[string, string]> {
