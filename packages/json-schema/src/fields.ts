@@ -122,51 +122,64 @@ function at(root: SchemaObject, ref: string): SchemaObject | undefined {
 /** Where `resolveSchema` keeps the `if`/`then`/`else` of the merged `allOf` parts. */
 const CONDITIONS = '$formwrightConditions'
 
+/** A schema with its local `$ref` merged in: the siblings of the `$ref` win. */
+function withRef(root: SchemaObject, schema: SchemaObject, depth: number): SchemaObject {
+  const ref = schema['$ref']
+  if (!isString(ref) || !ref.startsWith('#')) return schema
+  const { $ref: _ref, ...siblings } = schema
+  return { ...resolveSchema(root, at(root, ref), depth + 1), ...siblings }
+}
+
+/** The merge of one key that holds an object: the keys of `part` win. */
+const mergeObject = (merged: SchemaObject, part: SchemaObject, key: string) => ({
+  ...(merged[key] as SchemaObject),
+  ...(part[key] as SchemaObject),
+})
+
+/** The merge of `required`: the names of both, with no repeat. */
+const mergeRequired = (merged: SchemaObject, part: SchemaObject): string[] => [
+  ...new Set([
+    ...((merged['required'] as string[] | undefined) ?? []),
+    ...((part['required'] as string[] | undefined) ?? []),
+  ]),
+]
+
+/** The merge of one `allOf` part into the schema that the earlier parts made. */
+function mergePart(merged: SchemaObject, part: SchemaObject): SchemaObject {
+  return {
+    ...merged,
+    ...part,
+    dependentRequired: mergeObject(merged, part, 'dependentRequired'),
+    dependentSchemas: mergeObject(merged, part, 'dependentSchemas'),
+    properties: mergeObject(merged, part, 'properties'),
+    required: mergeRequired(merged, part),
+  }
+}
+
+/** The `if`/`then`/`else` that one resolved `allOf` part brings. */
+function conditionsOfPart(part: SchemaObject): SchemaObject[] {
+  const own = isObject(part['if'])
+    ? [{ if: part['if'], then: part['then'], else: part['else'] }]
+    : []
+  return [...own, ...((part[CONDITIONS] as SchemaObject[] | undefined) ?? [])]
+}
+
+/** A schema with its `allOf` merged in. The conditions of the parts go to `CONDITIONS`. */
+function withAllOf(root: SchemaObject, schema: SchemaObject, depth: number): SchemaObject {
+  const parts = schema['allOf']
+  if (!isArray(parts)) return schema
+  const { allOf: _allOf, ...rest } = schema
+  const resolved = [...parts.map(p => resolveSchema(root, p, depth + 1)), rest]
+  const merged = resolved.reduce(mergePart, {})
+  const conditions = resolved.flatMap(conditionsOfPart)
+  const { if: _if, then: _then, else: _else, ...withoutBranch } = merged
+  return { ...withoutBranch, [CONDITIONS]: conditions }
+}
+
 /** A schema with its local `$ref` and its `allOf` merged in. */
 export function resolveSchema(root: SchemaObject, node: unknown, depth = 0): SchemaObject {
   if (!isObject(node) || depth > 32) return {}
-  let schema: SchemaObject = node
-  const ref = schema['$ref']
-  if (isString(ref) && ref.startsWith('#')) {
-    const { $ref: _ref, ...siblings } = schema
-    schema = { ...resolveSchema(root, at(root, ref), depth + 1), ...siblings }
-  }
-  const parts = schema['allOf']
-  if (isArray(parts)) {
-    const { allOf: _allOf, ...rest } = schema
-    let merged: SchemaObject = {}
-    const conditions: SchemaObject[] = []
-    for (const part of [...parts.map(p => resolveSchema(root, p, depth + 1)), rest]) {
-      if (isObject(part['if']))
-        conditions.push({ if: part['if'], then: part['then'], else: part['else'] })
-      conditions.push(...((part[CONDITIONS] as SchemaObject[] | undefined) ?? []))
-      merged = {
-        ...merged,
-        ...part,
-        dependentRequired: {
-          ...(merged['dependentRequired'] as SchemaObject),
-          ...(part['dependentRequired'] as SchemaObject),
-        },
-        dependentSchemas: {
-          ...(merged['dependentSchemas'] as SchemaObject),
-          ...(part['dependentSchemas'] as SchemaObject),
-        },
-        properties: {
-          ...(merged['properties'] as SchemaObject),
-          ...(part['properties'] as SchemaObject),
-        },
-        required: [
-          ...new Set([
-            ...((merged['required'] as string[] | undefined) ?? []),
-            ...((part['required'] as string[] | undefined) ?? []),
-          ]),
-        ],
-      }
-    }
-    const { if: _if, then: _then, else: _else, ...withoutBranch } = merged
-    schema = { ...withoutBranch, [CONDITIONS]: conditions }
-  }
-  return schema
+  return withAllOf(root, withRef(root, node, depth), depth)
 }
 
 /** The types of a schema, with `null` left out. */
@@ -296,13 +309,54 @@ function textsOf(key: string, schema: SchemaObject, hint: FieldHint) {
   }
 }
 
-function describeProperty(
+/** The part of a descriptor that depends on its kind. */
+type Shape = Pick<FieldDescriptor, 'kind'> &
+  Partial<Pick<FieldDescriptor, 'controls' | 'options' | 'fields' | 'logic'>> &
+  Partial<Pick<FieldDescriptor, 'branches' | 'discriminator'>>
+
+/** The shape of a nested form (`object`), or of one item of a list (`list`). */
+function nestedShape(
   walk: Walk,
-  key: string,
-  raw: unknown,
+  kind: 'object' | 'list',
+  container: SchemaObject,
   path: string,
-  required: boolean,
-): FieldDescriptor | undefined {
+): Shape {
+  const fields = describe(walk, container, path)
+  return { kind, fields, logic: logicFor(walk, container, path, fields) }
+}
+
+/** The shape of a property that holds one value, or an array of values. */
+function valueShape(schema: SchemaObject, hint: FieldHint, items: SchemaObject | undefined): Shape {
+  const options = optionsOf(schema) ?? (items ? optionsOf(items) : undefined)
+  return {
+    kind: 'field',
+    controls: controlsFor(schema, hint),
+    ...(options ? { options } : {}),
+  }
+}
+
+/** The kind of a property, and what goes with it: branches, child fields or controls. */
+function shapeOf(walk: Walk, schema: SchemaObject, hint: FieldHint, path: string): Shape {
+  const items = isObject(schema['items']) ? resolveSchema(walk.root, schema['items']) : undefined
+  if (hint.control) return valueShape(schema, hint, items)
+  const branches = branchesOf(walk, schema, path)
+  if (branches) return { kind: 'choice', ...branches }
+  if (isObjectSchema(schema) && !optionsOf(schema)) return nestedShape(walk, 'object', schema, path)
+  if (typesOf(schema).includes('array') && items && isObjectSchema(items))
+    return nestedShape(walk, 'list', items, path)
+  return valueShape(schema, hint, items)
+}
+
+/** The data of one property of an object schema. */
+interface Property {
+  key: string
+  raw: unknown
+  path: string
+  required: boolean
+}
+
+function describeProperty(walk: Walk, property: Property): FieldDescriptor | undefined {
+  const { key, raw, path, required } = property
   const schema = resolveSchema(walk.root, raw)
   const hint = hintOf(walk, schema, path)
   if (hint.hidden) return undefined
@@ -314,29 +368,10 @@ function describeProperty(
     controls: [] as string[],
     ...textsOf(key, schema, hint),
   }
-  const items = isObject(schema['items']) ? resolveSchema(walk.root, schema['items']) : undefined
-  const custom = Boolean(hint.control)
-
-  const rule = hint.rule ? { rule: hint.rule } : {}
-  const branches = custom ? undefined : branchesOf(walk, schema, path)
-  if (branches) {
-    return { ...base, ...rule, kind: 'choice', ...branches }
-  }
-  if (!custom && isObjectSchema(schema) && !optionsOf(schema)) {
-    const fields = describe(walk, schema, path)
-    return { ...base, ...rule, kind: 'object', fields, logic: logicFor(walk, schema, path, fields) }
-  }
-  if (!custom && typesOf(schema).includes('array') && items && isObjectSchema(items)) {
-    const fields = describe(walk, items, path)
-    return { ...base, ...rule, kind: 'list', fields, logic: logicFor(walk, items, path, fields) }
-  }
-  const options = optionsOf(schema) ?? (items ? optionsOf(items) : undefined)
   return {
     ...base,
-    ...rule,
-    kind: 'field',
-    controls: controlsFor(schema, hint),
-    ...(options ? { options } : {}),
+    ...(hint.rule ? { rule: hint.rule } : {}),
+    ...shapeOf(walk, schema, hint, path),
   }
 }
 
@@ -357,7 +392,7 @@ function describe(walk: Walk, container: SchemaObject, prefix: string): FieldDes
   return Object.entries(properties)
     .map(([key, raw], index) => {
       const path = prefix ? `${prefix}.${key}` : key
-      const field = describeProperty(walk, key, raw, path, required.has(key))
+      const field = describeProperty(walk, { key, raw, path, required: required.has(key) })
       return { field, index, order: field ? hintOf(walk, field.schema, path).order : undefined }
     })
     .filter((d): d is { field: FieldDescriptor; index: number; order: number | undefined } =>
