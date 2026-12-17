@@ -1,5 +1,11 @@
 # @ember-formwright/json-schema
 
+## 4.5.0
+
+### Patch Changes
+
+- @ember-formwright/ember@4.5.0
+
 ## 4.4.0
 
 ### Patch Changes

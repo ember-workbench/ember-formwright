@@ -1,6 +1,6 @@
 {
   "name": "ember-formwright",
-  "version": "4.4.0",
+  "version": "4.5.0",
   "description": "Copy the components of Formwright into your Ember app, and update them: shadcn's `add`, for Ember.",
   "keywords": [
     "ember",

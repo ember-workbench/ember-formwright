@@ -1,6 +1,6 @@
 {
   "name": "@ember-formwright/idempotency-nest",
-  "version": "4.4.0",
+  "version": "4.5.0",
   "description": "Run each POST and PATCH of a NestJS app one time, with the Idempotency-Key header.",
   "keywords": [
     "idempotency",

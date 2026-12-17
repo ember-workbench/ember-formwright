@@ -1,5 +1,9 @@
 # @ember-formwright/ember
 
+## 4.5.0
+
+No changes in this release.
+
 ## 4.4.0
 
 ### Minor Changes
