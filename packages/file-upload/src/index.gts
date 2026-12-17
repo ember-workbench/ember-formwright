@@ -1,6 +1,7 @@
 import { isNumber } from '@sindresorhus/is'
 import Component from '@glimmer/component'
 import type Owner from '@ember/owner'
+import type { TOC } from '@ember/component/template-only'
 import { tracked } from '@glimmer/tracking'
 import { on } from '@ember/modifier'
 import { fn } from '@ember/helper'
@@ -82,18 +83,19 @@ function asArray(value: unknown): unknown[] {
   return value === null || value === undefined ? [] : [value]
 }
 
+function matchesPattern(name: string, type: string, pattern: string): boolean {
+  if (!pattern) return false
+  if (pattern.startsWith('.')) return name.endsWith(pattern)
+  if (pattern.endsWith('/*')) return type.startsWith(pattern.slice(0, -1))
+  return type === pattern
+}
+
 /** Whether `file` matches an `accept` list, as the browser's file picker would filter it. */
 export function accepts(file: File, accept: string | undefined): boolean {
   if (!accept?.trim()) return true
   const name = file.name.toLowerCase()
   const type = file.type.toLowerCase()
-  return accept.split(',').some(raw => {
-    const pattern = raw.trim().toLowerCase()
-    if (!pattern) return false
-    if (pattern.startsWith('.')) return name.endsWith(pattern)
-    if (pattern.endsWith('/*')) return type.startsWith(pattern.slice(0, -1))
-    return type === pattern
-  })
+  return accept.split(',').some(raw => matchesPattern(name, type, raw.trim().toLowerCase()))
 }
 
 /** "PDF", "PNG", ... from a file name; "FILE" when there is no extension. */
@@ -119,6 +121,132 @@ export function formatSize(bytes: number, locale?: string): string {
     maximumFractionDigits: unit ? 1 : 0,
   }).format(size)
 }
+
+interface DropzoneLabelSignature {
+  Args: {
+    id: string
+    active: boolean
+    supported: boolean
+    prompt: string
+    dropLabel: string
+    dropHint: string
+    accept: string | undefined
+  }
+}
+
+const DropzoneLabel: TOC<DropzoneLabelSignature> = <template>
+  <label class="fw-dropzone-label" for={{@id}}>
+    <svg class="fw-dropzone-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+      <path
+        d="M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.8"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+    </svg>
+    <span class="fw-dropzone-text">
+      {{#if @active}}
+        <strong>{{@dropLabel}}</strong>
+      {{else}}
+        <strong class="fw-dropzone-prompt">{{@prompt}}</strong>
+        {{#if @supported}}<span> {{@dropHint}}</span>{{/if}}
+      {{/if}}
+    </span>
+    {{#if @accept}}
+      <span class="fw-dropzone-accept">{{@accept}}</span>
+    {{/if}}
+  </label>
+</template>
+
+interface RemoveButtonSignature {
+  Args: { name: string; label: string; hasIcon: boolean; onClick: () => void }
+}
+
+const RemoveButton: TOC<RemoveButtonSignature> = <template>
+  <button
+    type="button"
+    class="fw-file-remove"
+    aria-label={{@label}}
+    data-test-fw-remove={{@name}}
+    {{on "click" @onClick}}
+  >{{#if @hasIcon}}<ButtonIcon @role="file-remove" />{{else}}×{{/if}}</button>
+</template>
+
+interface StoredFileSignature {
+  Args: {
+    item: Item
+    locked: boolean
+    hasRemoveIcon: boolean
+    removeLabel: string
+    onRemove: () => void
+  }
+}
+
+const StoredFile: TOC<StoredFileSignature> = <template>
+  <li class="fw-file" data-test-fw-file={{@item.name}}>
+    <span class="fw-file-kind" aria-hidden="true">{{@item.kind}}</span>
+    <span class="fw-file-name">{{@item.name}}</span>
+    {{#if @item.size}}<span class="fw-file-size">{{@item.size}}</span>{{/if}}
+    {{#unless @locked}}
+      <RemoveButton
+        @name={{@item.name}}
+        @label={{@removeLabel}}
+        @hasIcon={{@hasRemoveIcon}}
+        @onClick={{@onRemove}}
+      />
+    {{/unless}}
+  </li>
+</template>
+
+interface UploadEntrySignature {
+  Args: {
+    upload: Upload
+    kind: string
+    size: string
+    hasRemoveIcon: boolean
+    removeLabel: string
+    uploadingLabel: string
+    retryLabel: string
+    onRetry: () => void
+    onDismiss: () => void
+  }
+}
+
+const UploadEntry: TOC<UploadEntrySignature> = <template>
+  <li
+    class="fw-file fw-file--{{if @upload.failed 'failed' 'uploading'}}"
+    data-test-fw-file={{@upload.file.name}}
+    data-test-fw-upload-state={{if @upload.failed "failed" "uploading"}}
+  >
+    <span class="fw-file-kind" aria-hidden="true">{{@kind}}</span>
+    <span class="fw-file-name">{{@upload.file.name}}</span>
+    {{#if @upload.failed}}
+      <span class="fw-file-error" data-test-fw-upload-error>{{@upload.error}}</span>
+      <button
+        type="button"
+        class="fw-file-retry"
+        data-test-fw-retry={{@upload.file.name}}
+        {{on "click" @onRetry}}
+      ><ButtonIcon @role="file-retry" />{{@retryLabel}}</button>
+      <RemoveButton
+        @name={{@upload.file.name}}
+        @label={{@removeLabel}}
+        @hasIcon={{@hasRemoveIcon}}
+        @onClick={{@onDismiss}}
+      />
+    {{else}}
+      <span class="fw-file-size">{{@size}}</span>
+      <progress
+        class="fw-file-progress"
+        max="100"
+        value={{@upload.file.progress}}
+        aria-label={{@uploadingLabel}}
+      ></progress>
+    {{/if}}
+  </li>
+</template>
 
 /**
  * A Formwright control for choosing files: a native file input inside an ember-file-upload drop
@@ -326,35 +454,15 @@ export class FileUploadControl extends Component<FileUploadControlSignature> {
             {{this.queue.selectFile filter=this.filter onFilesSelected=this.onSelect}}
           />
           {{! A second way to open the picker; the input above is named by the field's label. }}
-          <label class="fw-dropzone-label" for={{@id}}>
-            <svg
-              class="fw-dropzone-icon"
-              viewBox="0 0 24 24"
-              width="22"
-              height="22"
-              aria-hidden="true"
-            >
-              <path
-                d="M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.8"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              />
-            </svg>
-            <span class="fw-dropzone-text">
-              {{#if dropzone.active}}
-                <strong>{{this.dropLabel}}</strong>
-              {{else}}
-                <strong class="fw-dropzone-prompt">{{this.prompt}}</strong>
-                {{#if dropzone.supported}}<span> {{this.dropHint}}</span>{{/if}}
-              {{/if}}
-            </span>
-            {{#if @accept}}
-              <span class="fw-dropzone-accept">{{@accept}}</span>
-            {{/if}}
-          </label>
+          <DropzoneLabel
+            @id={{@id}}
+            @active={{dropzone.active}}
+            @supported={{dropzone.supported}}
+            @prompt={{this.prompt}}
+            @dropLabel={{this.dropLabel}}
+            @dropHint={{this.dropHint}}
+            @accept={{@accept}}
+          />
         </div>
       </FileDropzone>
 
@@ -367,58 +475,26 @@ export class FileUploadControl extends Component<FileUploadControlSignature> {
       {{#if this.hasList}}
         <ul class="fw-file-list">
           {{#each this.items as |item|}}
-            <li class="fw-file" data-test-fw-file={{item.name}}>
-              <span class="fw-file-kind" aria-hidden="true">{{item.kind}}</span>
-              <span class="fw-file-name">{{item.name}}</span>
-              {{#if item.size}}<span class="fw-file-size">{{item.size}}</span>{{/if}}
-              {{#unless this.locked}}
-                <button
-                  type="button"
-                  class="fw-file-remove"
-                  aria-label={{this.removeLabel item.name}}
-                  data-test-fw-remove={{item.name}}
-                  {{on "click" (fn this.remove item.value)}}
-                >{{#if this.hasRemoveIcon}}<ButtonIcon
-                      @role="file-remove"
-                    />{{else}}×{{/if}}</button>
-              {{/unless}}
-            </li>
+            <StoredFile
+              @item={{item}}
+              @locked={{this.locked}}
+              @hasRemoveIcon={{this.hasRemoveIcon}}
+              @removeLabel={{this.removeLabel item.name}}
+              @onRemove={{fn this.remove item.value}}
+            />
           {{/each}}
           {{#each this.uploads as |upload|}}
-            <li
-              class="fw-file fw-file--{{if upload.failed 'failed' 'uploading'}}"
-              data-test-fw-file={{upload.file.name}}
-              data-test-fw-upload-state={{if upload.failed "failed" "uploading"}}
-            >
-              <span class="fw-file-kind" aria-hidden="true">{{this.kindOf upload.file.name}}</span>
-              <span class="fw-file-name">{{upload.file.name}}</span>
-              {{#if upload.failed}}
-                <span class="fw-file-error" data-test-fw-upload-error>{{upload.error}}</span>
-                <button
-                  type="button"
-                  class="fw-file-retry"
-                  data-test-fw-retry={{upload.file.name}}
-                  {{on "click" (fn this.retry upload)}}
-                ><ButtonIcon @role="file-retry" />{{this.retryLabel}}</button>
-                <button
-                  type="button"
-                  class="fw-file-remove"
-                  aria-label={{this.removeLabel upload.file.name}}
-                  data-test-fw-remove={{upload.file.name}}
-                  {{on "click" (fn this.dismiss upload)}}
-                >{{#if this.hasRemoveIcon}}<ButtonIcon
-                      @role="file-remove"
-                    />{{else}}×{{/if}}</button>
-              {{else}}
-                <span class="fw-file-size">{{this.sizeOf upload.file}}</span>
-                <progress
-                  class="fw-file-progress"
-                  max="100"
-                  value={{upload.file.progress}}
-                  aria-label={{this.uploadingLabel upload.file.name}}
-                ></progress>
-              {{/if}}
-            </li>
+            <UploadEntry
+              @upload={{upload}}
+              @kind={{this.kindOf upload.file.name}}
+              @size={{this.sizeOf upload.file}}
+              @hasRemoveIcon={{this.hasRemoveIcon}}
+              @removeLabel={{this.removeLabel upload.file.name}}
+              @uploadingLabel={{this.uploadingLabel upload.file.name}}
+              @retryLabel={{this.retryLabel}}
+              @onRetry={{fn this.retry upload}}
+              @onDismiss={{fn this.dismiss upload}}
+            />
           {{/each}}
         </ul>
       {{/if}}
