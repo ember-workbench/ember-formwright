@@ -2,6 +2,8 @@
 
 require "rack"
 require "stringio"
+require_relative "middleware/prefixed_input"
+require_relative "middleware/recording_body"
 
 module Formwright
   module Idempotency
@@ -31,7 +33,13 @@ module Formwright
 
       RACK_INPUT = "rack.input"
       MULTIPLE_VALUES = defined?(::Rack::Headers) ? :array : :lines
-      private_constant :RACK_INPUT, :MULTIPLE_VALUES
+      # What the middleware keeps of one handler response while it saves the record.
+      Reply = Data.define(:ticket, :status, :headers, :pairs) do
+        def rack(body)
+          [status, headers, body]
+        end
+      end
+      private_constant :RACK_INPUT, :MULTIPLE_VALUES, :Reply
 
       # @return [Engine]
       attr_reader :engine
@@ -61,22 +69,7 @@ module Formwright
         return @app.call(env) if other && !other.equal?(@engine)
 
         env[ENGINE] = @engine
-        path = "#{env['SCRIPT_NAME']}#{env['PATH_INFO']}"
-        query = env["QUERY_STRING"].to_s
-        result = @engine.begin(
-          request_method: env["REQUEST_METHOD"], path: path, target: query.empty? ? path : "#{path}?#{query}",
-          key: env["HTTP_IDEMPOTENCY_KEY"], content_type: env["CONTENT_TYPE"],
-          content_length: content_length(env["CONTENT_LENGTH"]),
-          scope: -> { Idempotency.default_scope(@scope.call(::Rack::Request.new(env)), env["HTTP_AUTHORIZATION"]) },
-          body: -> { read_body(env) }
-        )
-        case result.action
-        when :pass
-          env[PASS_REASON] = result.reason
-          @app.call(env)
-        when :respond then Middleware.to_rack(result.response)
-        else proceed(env, result.ticket)
-        end
+        dispatch(env, @engine.begin(**begin_arguments(env)))
       end
 
       # A Rack response from a saved response or a problem.
@@ -99,6 +92,29 @@ module Formwright
 
       private
 
+      # The arguments of {Engine#begin} for a request.
+      def begin_arguments(env)
+        path = "#{env['SCRIPT_NAME']}#{env['PATH_INFO']}"
+        query = env["QUERY_STRING"].to_s
+        {
+          request_method: env["REQUEST_METHOD"], path: path, target: query.empty? ? path : "#{path}?#{query}",
+          key: env["HTTP_IDEMPOTENCY_KEY"], content_type: env["CONTENT_TYPE"],
+          content_length: content_length(env["CONTENT_LENGTH"]),
+          scope: -> { Idempotency.default_scope(@scope.call(::Rack::Request.new(env)), env["HTTP_AUTHORIZATION"]) },
+          body: -> { read_body(env) }
+        }
+      end
+
+      def dispatch(env, result)
+        case result.action
+        when :pass
+          env[PASS_REASON] = result.reason
+          @app.call(env)
+        when :respond then Middleware.to_rack(result.response)
+        else proceed(env, result.ticket)
+        end
+      end
+
       # Each exception releases the record, also one that is not a StandardError (for example a
       # request timeout), then goes on to the server.
       def proceed(env, ticket)
@@ -113,35 +129,53 @@ module Formwright
       # Saves the response, then returns it. The record is complete before the server writes the
       # response, so a retry right after it gets the replay.
       def keep(ticket, status, headers, body)
-        pairs = header_pairs(headers)
+        reply = Reply.new(ticket: ticket, status: status, headers: headers, pairs: header_pairs(headers))
         limit = @engine.max_response_bytes
-        if body.respond_to?(:to_ary)
-          chunks = body.to_ary
-          finish(ticket, status, pairs, join(chunks, limit))
-          return [status, headers, ::Rack::BodyProxy.new(chunks) { body.close if body.respond_to?(:close) }]
+        if body.respond_to?(:to_ary) then keep_array(reply, body, limit)
+        elsif file_body?(body) then keep_file(reply, body, limit)
+        elsif unsaved_body?(reply, body, limit) then keep_empty(reply, body)
+        else keep_stream(reply, body, limit)
         end
-        if body.respond_to?(:to_path) && File.file?(body.to_path)
-          size = File.size(body.to_path)
-          finish(ticket, status, pairs, size <= limit ? File.binread(body.to_path) : "".b)
-          return [status, headers, body]
-        end
-        length = content_length(pairs.find { |name, _| name.casecmp?("content-length") }&.last)
-        if (length && length > limit) || !body.respond_to?(:each)
-          # A streaming body, or a body over the limit: the record keeps an empty body.
-          finish(ticket, status, pairs, "".b)
-          return [status, headers, body]
-        end
-        [status, headers, RecordingBody.new(body, limit) { |bytes| bytes ? finish(ticket, status, pairs, bytes) : @engine.abort(ticket) }]
       end
 
-      def finish(ticket, status, pairs, bytes)
-        @engine.finish(ticket, SavedResponse.new(status: status, headers: pairs, body: bytes))
+      def keep_array(reply, body, limit)
+        chunks = body.to_ary
+        finish(reply, join(chunks, limit))
+        reply.rack(::Rack::BodyProxy.new(chunks) { close_body(body) })
       end
 
-      def join(chunks, limit)
-        return "".b if chunks.sum(&:bytesize) > limit
+      def close_body(body)
+        body.close if body.respond_to?(:close)
+      end
 
-        chunks.each_with_object(String.new(encoding: Encoding::BINARY)) { |chunk, out| out << chunk.b }
+      def file_body?(body)
+        body.respond_to?(:to_path) && File.file?(body.to_path)
+      end
+
+      def keep_file(reply, body, limit)
+        size = File.size(body.to_path)
+        finish(reply, size <= limit ? File.binread(body.to_path) : "".b)
+        reply.rack(body)
+      end
+
+      # A streaming body, or a body over the limit: the record keeps an empty body.
+      def unsaved_body?(reply, body, limit)
+        length = content_length(reply.pairs.find { |name, _| name.casecmp?("content-length") }&.last)
+        (length && length > limit) || !body.respond_to?(:each)
+      end
+
+      def keep_empty(reply, body)
+        finish(reply, "".b)
+        reply.rack(body)
+      end
+
+      def keep_stream(reply, body, limit)
+        recording = RecordingBody.new(body, limit) { |bytes| bytes ? finish(reply, bytes) : @engine.abort(reply.ticket) }
+        reply.rack(recording)
+      end
+
+      def finish(reply, bytes)
+        @engine.finish(reply.ticket, SavedResponse.new(status: reply.status, headers: reply.pairs, body: bytes))
       end
 
       def header_pairs(headers)
@@ -160,104 +194,25 @@ module Formwright
         input = env[RACK_INPUT]
         return "".b if input.nil?
 
-        limit = @engine.max_body_bytes + 1
-        bytes = input.read(limit) || "".b
+        bytes = input.read(@engine.max_body_bytes + 1) || "".b
         # read(length) of an IO gives a binary string. Another input can give another encoding,
         # and the handler must get binary bytes.
         bytes = bytes.b unless bytes.encoding == Encoding::BINARY
-        if bytes.bytesize < limit
-          env[RACK_INPUT] = StringIO.new(bytes)
-        elsif input.respond_to?(:rewind)
-          input.rewind
-        else
-          env[RACK_INPUT] = PrefixedInput.new(bytes, input)
-        end
+        restore_input(env, input, bytes)
         bytes
       end
 
-      # A response body with +each+ and no +to_ary+: the record is saved when the server has
-      # read each chunk, and released when the body raises.
-      class RecordingBody
-        def initialize(body, limit, &done)
-          @body = body
-          @limit = limit
-          @done = done
-          @buffer = String.new(encoding: Encoding::BINARY)
-        end
-
-        def each
-          @body.each do |chunk|
-            if @buffer && @buffer.bytesize + chunk.bytesize <= @limit
-              @buffer << chunk.b
-            else
-              @buffer = nil
-            end
-            yield chunk
-          end
-          done(@buffer || "".b)
-        rescue Exception
-          # Release the record, then raise the exception again.
-          done(nil)
-          raise
-        end
-
-        def close
-          @body.close if @body.respond_to?(:close)
-        ensure
-          done("".b)
-        end
-
-        private
-
-        def done(bytes)
-          return if @finished
-
-          @finished = true
-          @done.call(bytes)
+      def restore_input(env, input, bytes)
+        if bytes.bytesize <= @engine.max_body_bytes then env[RACK_INPUT] = StringIO.new(bytes)
+        elsif input.respond_to?(:rewind) then input.rewind
+        else env[RACK_INPUT] = PrefixedInput.new(bytes, input)
         end
       end
 
-      # A request body that gives a prefix that the middleware read, then the rest of the input.
-      # The middleware uses it for an input that cannot rewind.
-      class PrefixedInput
-        def initialize(prefix, rest)
-          @prefix = StringIO.new(prefix)
-          @rest = rest
-        end
+      def join(chunks, limit)
+        return "".b if chunks.sum(&:bytesize) > limit
 
-        def read(length = nil, buffer = nil)
-          data =
-            if length.nil?
-              @prefix.read + @rest.read.to_s.b
-            else
-              chunk = @prefix.read(length) || "".b
-              chunk << @rest.read(length - chunk.bytesize).to_s.b if chunk.bytesize < length
-              chunk.empty? && length.positive? ? nil : chunk
-            end
-          return data unless buffer
-
-          buffer.replace(data.to_s)
-          data && buffer
-        end
-
-        def gets
-          line = @prefix.gets
-          return @rest.gets if line.nil?
-          return line if line.end_with?("\n")
-
-          rest = @rest.gets
-          rest ? line + rest : line
-        end
-
-        def each
-          while (line = gets)
-            yield line
-          end
-        end
-
-        def close
-          @rest.close if @rest.respond_to?(:close)
-        end
+        chunks.each_with_object(String.new(encoding: Encoding::BINARY)) { |chunk, out| out << chunk.b }
       end
     end
   end
