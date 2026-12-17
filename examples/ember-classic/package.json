@@ -10,8 +10,8 @@
     "test": "ember test"
   },
   "dependencies": {
-    "@ember-formwright/ember": "^4.4.0",
-    "@ember-formwright/test-support": "^4.4.0"
+    "@ember-formwright/ember": "^4.5.0",
+    "@ember-formwright/test-support": "^4.5.0"
   },
   "devDependencies": {
     "@babel/core": "^7.29.7",
