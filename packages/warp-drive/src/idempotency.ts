@@ -28,16 +28,29 @@ export const saveOptions = (context: SaveContext): IdempotencySaveOptions => ({
   },
 })
 
+/** The parts of a response that can be a problem of the protocol. */
+interface Reply {
+  status: unknown
+  body: unknown
+  retryAfter: unknown
+}
+
 /** An error for a response body that is a problem of the protocol, else `undefined`. */
-function problemOf(
-  status: unknown,
-  body: unknown,
-  retryAfter: unknown,
-): IdempotencyError | undefined {
+function problemOf({ status, body, retryAfter }: Reply): IdempotencyError | undefined {
   const { type, title } = (body ?? {}) as { type?: unknown; title?: string }
   return Number(status) >= 400 && String(type).includes(PROBLEM_PAGE)
     ? new IdempotencyError(String(type), Number(status), title, Number(retryAfter) || undefined)
     : undefined
+}
+
+/**
+ * The wait in milliseconds before the next try. Throws the problem, or the error that is not
+ * a problem, when no try is left.
+ */
+function waitBeforeRetry(error: unknown, problem: unknown, retries: number): number {
+  if (!(problem instanceof IdempotencyError)) throw error
+  if (problem.status !== 409 || retries === RETRIES) throw problem
+  return (problem.retryAfter ?? 1) * 1000
 }
 
 /**
@@ -52,10 +65,8 @@ async function withRetries<T>(
     try {
       return await send()
     } catch (error) {
-      const problem = read(error) ?? error
-      if (!(problem instanceof IdempotencyError)) throw error
-      if (problem.status !== 409 || retries === RETRIES) throw problem
-      await new Promise(resolve => setTimeout(resolve, (problem.retryAfter ?? 1) * 1000))
+      const wait = waitBeforeRetry(error, read(error) ?? error, retries)
+      await new Promise(resolve => setTimeout(resolve, wait))
     }
   }
 }
@@ -115,7 +126,11 @@ export const idempotencyHandler = {
       () => next({ ...request, headers }),
       error => {
         const { status, content, response } = (error ?? {}) as RequestError
-        return problemOf(status, content, response?.headers?.get('retry-after'))
+        return problemOf({
+          status,
+          body: content,
+          retryAfter: response?.headers?.get('retry-after'),
+        })
       },
     )
   },
@@ -142,11 +157,15 @@ export interface LegacyAdapter {
 const building = new WeakMap<object, string>()
 
 /** Runs a save of a legacy adapter with the key of its snapshot, and its retries. */
-function sendKeyed(
-  adapter: object,
-  snapshot: { adapterOptions?: { idempotencyKey?: unknown } },
-  save: () => Promise<unknown>,
-): Promise<unknown> {
+function sendKeyed({
+  adapter,
+  snapshot,
+  save,
+}: {
+  adapter: object
+  snapshot: { adapterOptions?: { idempotencyKey?: unknown } }
+  save: () => Promise<unknown>
+}): Promise<unknown> {
   return withRetries(
     () => {
       const key = snapshot.adapterOptions?.idempotencyKey
@@ -179,11 +198,19 @@ export function idempotentAdapter<B extends abstract new (...args: any[]) => Leg
 ): B {
   abstract class IdempotentAdapter extends Base {
     override createRecord(store: never, type: never, snapshot: never) {
-      return sendKeyed(this, snapshot, () => super.createRecord(store, type, snapshot))
+      return sendKeyed({
+        adapter: this,
+        snapshot,
+        save: () => super.createRecord(store, type, snapshot),
+      })
     }
 
     override updateRecord(store: never, type: never, snapshot: never) {
-      return sendKeyed(this, snapshot, () => super.updateRecord(store, type, snapshot))
+      return sendKeyed({
+        adapter: this,
+        snapshot,
+        save: () => super.updateRecord(store, type, snapshot),
+      })
     }
 
     override ajaxOptions(
@@ -206,7 +233,7 @@ export function idempotentAdapter<B extends abstract new (...args: any[]) => Leg
       requestData: never,
     ) {
       return (
-        problemOf(status, payload, headers['retry-after']) ??
+        problemOf({ status, body: payload, retryAfter: headers['retry-after'] }) ??
         super.handleResponse(status, headers, payload, requestData)
       )
     }
