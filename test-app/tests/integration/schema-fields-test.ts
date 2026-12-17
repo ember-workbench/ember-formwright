@@ -1,7 +1,7 @@
 import { module, test } from 'qunit'
 import { setupTest } from 'test-app/tests/helpers'
 import { hasControl, registerControl, lookupControl } from '@ember-formwright/ember'
-import { fieldsOf, pickControl, type FieldDescriptor } from '@ember-formwright/json-schema'
+import { fieldsOf, logicOf, pickControl, type FieldDescriptor } from '@ember-formwright/json-schema'
 
 const signup = {
   $schema: 'https://json-schema.org/draft/2020-12/schema',
@@ -195,5 +195,34 @@ module('Integration | schema fields', function (hooks) {
         ['age', false],
       ],
     )
+  })
+
+  test('allOf keeps the conditions of each part, and merges the dependents', function (assert) {
+    const schema = {
+      type: 'object',
+      properties: { a: { type: 'string' } },
+      allOf: [
+        {
+          if: { properties: { a: { const: 'x' } } },
+          then: { properties: { b: { type: 'string' } } },
+        },
+        {
+          allOf: [{ if: { properties: { a: { const: 'y' } } }, else: { required: ['a'] } }],
+          dependentRequired: { a: ['c'] },
+        },
+      ],
+      if: { properties: { a: { const: 'z' } } },
+      then: { required: ['a'] },
+    }
+    const { conditions, dependents } = logicOf(schema)
+    assert.deepEqual(
+      conditions.map(c => [c.then.fields.map(f => f.key), c.then.required, c.else.required]),
+      [
+        [['b'], [], []],
+        [[], [], ['a']],
+        [[], ['a'], []],
+      ],
+    )
+    assert.deepEqual(dependents, [{ key: 'a', part: { required: ['c'], fields: [] } }])
   })
 })
