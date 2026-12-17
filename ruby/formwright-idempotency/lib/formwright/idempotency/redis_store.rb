@@ -41,7 +41,10 @@ module Formwright
 
       SCRIPTS = { COMPLETE => Digest::SHA1.hexdigest(COMPLETE), RELEASE => Digest::SHA1.hexdigest(RELEASE) }.freeze
       ATTEMPTS = 5
-      private_constant :SCRIPTS, :ATTEMPTS
+      # The data of one claim: the key, the token, the JSON of the in-flight record, and the lock
+      # time in milliseconds.
+      Attempt = Data.define(:key, :token, :record, :lock)
+      private_constant :SCRIPTS, :ATTEMPTS, :Attempt
 
       # @return [String] the prefix of each key
       attr_reader :prefix
@@ -55,20 +58,12 @@ module Formwright
 
       # (see Store)
       def claim(store_key, fingerprint, lock_timeout)
-        key = "#{@prefix}#{store_key}"
         token = SecureRandom.hex(16)
         record = JSON.generate({ "v" => 1, "state" => "in-flight", "fingerprint" => fingerprint, "token" => token })
-        lock = Store.milliseconds(lock_timeout)
-        with do |redis|
-          ATTEMPTS.times do
-            return Claim.claimed(token) if redis.set(key, record, nx: true, px: lock)
-
-            # The record can expire or go away between SET and GET: then try again.
-            value = redis.get(key)
-            return parse(value) if value
-          end
-        end
-        raise StoreError, "the claim of #{store_key} found no record after #{ATTEMPTS} tries"
+        attempt = Attempt.new(key: "#{@prefix}#{store_key}", token: token, record: record,
+                              lock: Store.milliseconds(lock_timeout))
+        found = with { |redis| claim_on(redis, attempt) }
+        found || raise(StoreError, "the claim of #{store_key} found no record after #{ATTEMPTS} tries")
       end
 
       # (see Store)
@@ -92,6 +87,18 @@ module Formwright
 
       def with(&)
         @redis.respond_to?(:with) ? @redis.with(&) : yield(@redis)
+      end
+
+      # Tries to claim the key with one connection: a claim, the claim of another request, or nil.
+      def claim_on(redis, attempt)
+        ATTEMPTS.times do
+          return Claim.claimed(attempt.token) if redis.set(attempt.key, attempt.record, nx: true, px: attempt.lock)
+
+          # The record can expire or go away between SET and GET: then try again.
+          value = redis.get(attempt.key)
+          return parse(value) if value
+        end
+        nil
       end
 
       def parse(value)

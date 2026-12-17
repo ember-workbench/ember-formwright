@@ -34,11 +34,8 @@ module Formwright
           now = @now.call
           sweep(now)
           entry = @records[store_key]
-          if entry && entry.expires >= now
-            next Claim.in_flight(entry.fingerprint) if entry.state == :in_flight
+          next existing_claim(entry) if entry && entry.expires >= now
 
-            next Claim.completed(entry.fingerprint, entry.response)
-          end
           token = SecureRandom.hex(16)
           @records[store_key] = Entry.new(state: :in_flight, fingerprint: fingerprint, token: token, response: nil,
                                           expires: now + Store.milliseconds(lock_timeout))
@@ -55,10 +52,10 @@ module Formwright
         )
         @lock.synchronize do
           entry = @records[store_key]
-          if entry&.state == :in_flight && entry.token == token
-            @records[store_key] = entry.with(state: :completed, token: nil, response: copy,
-                                             expires: @now.call + Store.milliseconds(ttl))
-          end
+          next unless owned?(entry, token)
+
+          @records[store_key] = entry.with(state: :completed, token: nil, response: copy,
+                                           expires: @now.call + Store.milliseconds(ttl))
         end
         nil
       end
@@ -66,13 +63,24 @@ module Formwright
       # (see Store)
       def release(store_key, token)
         @lock.synchronize do
-          entry = @records[store_key]
-          @records.delete(store_key) if entry&.state == :in_flight && entry.token == token
+          @records.delete(store_key) if owned?(@records[store_key], token)
         end
         nil
       end
 
       private
+
+      # The claim of a live record that another request made.
+      def existing_claim(entry)
+        return Claim.in_flight(entry.fingerprint) if entry.state == :in_flight
+
+        Claim.completed(entry.fingerprint, entry.response)
+      end
+
+      # Whether the record is in flight with the token.
+      def owned?(entry, token)
+        entry&.state == :in_flight && entry.token == token
+      end
 
       def sweep(now)
         return if now - @last_sweep < SWEEP_EVERY
