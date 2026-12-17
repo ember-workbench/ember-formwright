@@ -62,33 +62,51 @@ export function idempotency<Req extends ExpressRequestLike = ExpressRequestLike>
   const engine = new IdempotencyEngine(options)
   const scope = options.scope ?? ((req: Req) => userId(req.user))
   return (req, res, next) => {
-    void run(engine, scope, req, res, next)
+    void run({ engine, scope, req, res, next })
   }
 }
 
-async function run<Req extends ExpressRequestLike>(
-  engine: IdempotencyEngine,
-  scope: (req: Req) => string | null | undefined | Promise<string | null | undefined>,
-  req: Req,
-  res: ServerResponse,
-  next: (error?: unknown) => void,
-): Promise<void> {
+type Scope<Req> = (req: Req) => string | null | undefined | Promise<string | null | undefined>
+
+interface RunContext<Req extends ExpressRequestLike> {
+  readonly engine: IdempotencyEngine
+  readonly scope: Scope<Req>
+  readonly req: Req
+  readonly res: ServerResponse
+  readonly next: (error?: unknown) => void
+}
+
+function splitTarget(req: ExpressRequestLike): { target: string; path: string } {
+  const target = req.originalUrl ?? req.url ?? '/'
+  const query = target.indexOf('?')
+  return { target, path: query < 0 ? target : target.slice(0, query) }
+}
+
+function contentLengthOf(req: ExpressRequestLike): number | null {
+  const length = one(req.headers['content-length'])
+  return length === undefined ? null : Number(length)
+}
+
+function beginInput<Req extends ExpressRequestLike>({ engine, scope, req }: RunContext<Req>) {
+  const { target, path } = splitTarget(req)
+  return {
+    method: req.method ?? 'GET',
+    path,
+    target,
+    key: one(req.headers['idempotency-key']),
+    contentType: one(req.headers['content-type']),
+    contentLength: contentLengthOf(req),
+    scope: async () => defaultScope(await scope(req), one(req.headers.authorization)),
+    body: () =>
+      req.rawBody instanceof Uint8Array ? req.rawBody : readNodeBody(req, engine.maxBodyBytes),
+  }
+}
+
+async function run<Req extends ExpressRequestLike>(context: RunContext<Req>): Promise<void> {
+  const { engine, res, next } = context
   let begin: Begin
   try {
-    const target = req.originalUrl ?? req.url ?? '/'
-    const query = target.indexOf('?')
-    const length = one(req.headers['content-length'])
-    begin = await engine.begin({
-      method: req.method ?? 'GET',
-      path: query < 0 ? target : target.slice(0, query),
-      target,
-      key: one(req.headers['idempotency-key']),
-      contentType: one(req.headers['content-type']),
-      contentLength: length === undefined ? null : Number(length),
-      scope: async () => defaultScope(await scope(req), one(req.headers.authorization)),
-      body: () =>
-        req.rawBody instanceof Uint8Array ? req.rawBody : readNodeBody(req, engine.maxBodyBytes),
-    })
+    begin = await engine.begin(beginInput(context))
   } catch (error) {
     next(error)
     return
