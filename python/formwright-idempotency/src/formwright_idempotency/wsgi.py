@@ -97,15 +97,8 @@ class _Prefixed(io.RawIOBase):
         return len(chunk)
 
 
-def read_body(environ: WSGIEnvironment, limit: int) -> bytes:
-    """Read the body, but stop after ``limit`` + 1 bytes, and put it back for the app."""
-    stream = environ.get("wsgi.input")
-    if stream is None:
-        return b""
-    length = _content_length(environ)
-    if length is None and not environ.get("wsgi.input_terminated"):
-        return b""
-    wanted = limit + 1 if length is None else min(length, limit + 1)
+def _read_up_to(stream: Any, wanted: int) -> bytes:
+    """Read ``wanted`` bytes, or less when the stream ends."""
     chunks: list[bytes] = []
     size = 0
     while size < wanted:
@@ -114,7 +107,19 @@ def read_body(environ: WSGIEnvironment, limit: int) -> bytes:
             break
         chunks.append(chunk)
         size += len(chunk)
-    body = b"".join(chunks)
+    return b"".join(chunks)
+
+
+def read_body(environ: WSGIEnvironment, limit: int) -> bytes:
+    """Read the body, but stop after ``limit`` + 1 bytes, and put it back for the app."""
+    stream = environ.get("wsgi.input")
+    if stream is None:
+        return b""
+    length = _content_length(environ)
+    if length is None and not environ.get("wsgi.input_terminated"):
+        return b""
+    body = _read_up_to(stream, limit + 1 if length is None else min(length, limit + 1))
+    size = len(body)
     if size <= limit and (length is None or size >= length):
         environ["wsgi.input"] = io.BytesIO(body)
         if length is not None:
@@ -209,6 +214,7 @@ class IdempotencyMiddleware:
     The other options are the options of :class:`formwright_idempotency.IdempotencyEngine`.
     """
 
+    # skillsaw-exempt CQ-PARAM: Public API. A change of the parameters breaks the callers.
     def __init__(
         self,
         app: WSGIApplication,

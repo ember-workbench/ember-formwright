@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import inspect
 from collections.abc import Awaitable, Callable, Iterable, MutableMapping
-from typing import Any
+from typing import Any, NamedTuple
 
 from ._paths import quote_path
 from .engine import (
@@ -21,6 +21,7 @@ from .engine import (
     Required,
     Respond,
     Seconds,
+    Ticket,
 )
 from .response import DEFAULTS
 from .scope import default_scope
@@ -178,6 +179,32 @@ def request_target(scope: Scope) -> tuple[str, str]:
     return path, f"{path}?{query}" if query else path
 
 
+class _RequestHeaders(NamedTuple):
+    keys: list[str]
+    content_type: str | None
+    content_length: int | None
+    authorization: str | None
+
+
+def _read_headers(scope: Scope) -> _RequestHeaders:
+    """Pick the headers that the engine needs from the ASGI scope."""
+    keys: list[str] = []
+    content_type: str | None = None
+    content_length: int | None = None
+    authorization: str | None = None
+    for name, value in scope.get("headers", []):
+        lower = bytes(name).lower()
+        if lower == b"idempotency-key":
+            keys.append(bytes(value).decode("latin-1"))
+        elif lower == b"content-type":
+            content_type = bytes(value).decode("latin-1")
+        elif lower == b"content-length" and bytes(value).isdigit():
+            content_length = int(value)
+        elif lower == b"authorization":
+            authorization = bytes(value).decode("latin-1")
+    return _RequestHeaders(keys, content_type, content_length, authorization)
+
+
 class IdempotencyMiddleware:
     """An ASGI middleware that runs each POST and PATCH with an Idempotency-Key one time.
 
@@ -194,6 +221,7 @@ class IdempotencyMiddleware:
     The other options are the options of :class:`formwright_idempotency.IdempotencyEngine`.
     """
 
+    # skillsaw-exempt CQ-PARAM: Public API. A change of the parameters breaks the callers.
     def __init__(
         self,
         app: ASGIApp,
@@ -229,20 +257,7 @@ class IdempotencyMiddleware:
         if scope["type"] != "http" or str(scope["method"]).upper() not in self.engine.methods:
             await self.app(scope, receive, send)
             return
-        keys: list[str] = []
-        content_type: str | None = None
-        content_length: int | None = None
-        authorization: str | None = None
-        for name, value in scope.get("headers", []):
-            lower = bytes(name).lower()
-            if lower == b"idempotency-key":
-                keys.append(bytes(value).decode("latin-1"))
-            elif lower == b"content-type":
-                content_type = bytes(value).decode("latin-1")
-            elif lower == b"content-length" and bytes(value).isdigit():
-                content_length = int(value)
-            elif lower == b"authorization":
-                authorization = bytes(value).decode("latin-1")
+        headers = _read_headers(scope)
         path, target = request_target(scope)
         body = _Body(receive, self.engine.max_body_bytes)
 
@@ -251,7 +266,7 @@ class IdempotencyMiddleware:
             if self.scope_hook is not None:
                 value = self.scope_hook(scope)
                 user = await value if inspect.isawaitable(value) else value
-            return default_scope(user, authorization)
+            return default_scope(user, headers.authorization)
 
         try:
             begin = await self.engine.begin(
@@ -259,9 +274,9 @@ class IdempotencyMiddleware:
                     method=str(scope["method"]),
                     path=path,
                     target=target,
-                    key=", ".join(keys) if keys else None,
-                    content_type=content_type,
-                    content_length=content_length,
+                    key=", ".join(headers.keys) if headers.keys else None,
+                    content_type=headers.content_type,
+                    content_length=headers.content_length,
                     scope=principal,
                     body=body.read,
                 )
@@ -276,7 +291,9 @@ class IdempotencyMiddleware:
             await send_saved(send, begin.response)
             return
 
-        ticket = begin.ticket
+        await self._run_recorded(scope, body, send, begin.ticket)
+
+    async def _run_recorded(self, scope: Scope, body: _Body, send: Send, ticket: Ticket) -> None:
         response = _Response(send, self.engine.max_response_bytes)
 
         async def finish() -> None:
