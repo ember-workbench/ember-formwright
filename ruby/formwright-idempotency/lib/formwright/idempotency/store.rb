@@ -16,16 +16,29 @@ module Formwright
     # - +:in_flight+: another request runs the handler now. +fingerprint+ is set.
     # - +:completed+: a request finished. +fingerprint+ and +response+ are set.
     Claim = Data.define(:outcome, :token, :fingerprint, :response) do
-      def self.claimed(token) = new(outcome: :claimed, token: token, fingerprint: nil, response: nil)
-      def self.in_flight(fingerprint) = new(outcome: :in_flight, token: nil, fingerprint: fingerprint, response: nil)
+      def self.claimed(token)
+        new(outcome: :claimed, token: token, fingerprint: nil, response: nil)
+      end
+
+      def self.in_flight(fingerprint)
+        new(outcome: :in_flight, token: nil, fingerprint: fingerprint, response: nil)
+      end
 
       def self.completed(fingerprint, response)
         new(outcome: :completed, token: nil, fingerprint: fingerprint, response: response)
       end
 
-      def claimed? = outcome == :claimed
-      def in_flight? = outcome == :in_flight
-      def completed? = outcome == :completed
+      def claimed?
+        outcome == :claimed
+      end
+
+      def in_flight?
+        outcome == :in_flight
+      end
+
+      def completed?
+        outcome == :completed
+      end
     end
 
     # A store failed to keep the contract, for example a claim that found no record after
