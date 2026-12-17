@@ -167,6 +167,32 @@ export function logEvents(logger: EventLogger): (event: IdempotencyEvent) => voi
   }
 }
 
+type RequiredOption = NonNullable<EngineOptions['required']>
+
+function requiredCheck(required: RequiredOption): (path: string, method: string) => boolean {
+  if (required === true || required === false) return () => required
+  if (Array.isArray(required)) return path => required.includes(path)
+  return required as (path: string, method: string) => boolean
+}
+
+function limitsOf(options: EngineOptions) {
+  return {
+    ttl: options.ttl ?? DEFAULTS.ttl,
+    lockTimeout: options.lockTimeout ?? DEFAULTS.lockTimeout,
+    maxBodyBytes: options.maxBodyBytes ?? DEFAULTS.maxBodyBytes,
+    maxResponseBytes: options.maxResponseBytes ?? DEFAULTS.maxResponseBytes,
+  }
+}
+
+/** The helpers of `begin`: the request, and the functions that report an event or a problem. */
+interface Screen {
+  readonly request: EngineRequest
+  readonly method: string
+  readonly required: () => boolean
+  readonly emit: (type: IdempotencyEventType, key?: string) => void
+  readonly problem: (name: ProblemName, key?: string) => Begin
+}
+
 /**
  * The protocol in one class, with no framework. An adapter calls `begin` before the handler,
  * then `finish` or `abort`. Each TypeScript middleware is such an adapter.
@@ -188,18 +214,13 @@ export class IdempotencyEngine {
   constructor(options: EngineOptions) {
     this.#store = options.store
     this.#methods = new Set((options.methods ?? DEFAULTS.methods).map(m => m.toUpperCase()))
-    const required = options.required ?? false
-    this.#required =
-      required === true || required === false
-        ? () => required
-        : Array.isArray(required)
-          ? path => required.includes(path)
-          : (required as (path: string, method: string) => boolean)
-    this.#ttl = options.ttl ?? DEFAULTS.ttl
-    this.#lockTimeout = options.lockTimeout ?? DEFAULTS.lockTimeout
+    this.#required = requiredCheck(options.required ?? false)
+    const limits = limitsOf(options)
+    this.#ttl = limits.ttl
+    this.#lockTimeout = limits.lockTimeout
+    this.#maxBodyBytes = limits.maxBodyBytes
+    this.#maxResponseBytes = limits.maxResponseBytes
     this.#saveServerErrors = options.saveServerErrors ?? false
-    this.#maxBodyBytes = options.maxBodyBytes ?? DEFAULTS.maxBodyBytes
-    this.#maxResponseBytes = options.maxResponseBytes ?? DEFAULTS.maxResponseBytes
     this.#saveHeaders = options.saveHeaders ?? []
     this.#onEvent = options.onEvent ?? warn
   }
@@ -246,27 +267,14 @@ export class IdempotencyEngine {
       emit(name, key)
       return { action: 'respond', response: problemResponse(name) }
     }
-
-    if (!this.#methods.has(method)) return { action: 'pass' }
     const required = () => request.required === true || this.#required(path, method)
-    const parsed = parseKey(request.key)
-    if (parsed.result === 'missing') {
-      return required() ? problem('missing-key') : { action: 'pass' }
-    }
-    if (parsed.result === 'invalid') return problem('invalid-key')
 
-    if ((request.contentLength ?? 0) > this.#maxBodyBytes) {
-      emit('too-large')
-      return { action: 'pass' }
-    }
-    const body = await request.body()
-    if (body.byteLength > this.#maxBodyBytes) {
-      emit('too-large')
-      return { action: 'pass' }
-    }
+    const screened = await this.#screen({ request, method, required, emit, problem })
+    if ('action' in screened) return screened
+    const { parsedKey, body } = screened
 
     const scope = await request.scope()
-    const key = await storeKey(scope, method, path, parsed.key)
+    const key = await storeKey(scope, method, path, parsedKey)
     if (scope === 'anonymous' && !this.#anonymousReported && required()) {
       this.#anonymousReported = true
       emit('anonymous-scope', key)
@@ -335,6 +343,27 @@ export class IdempotencyEngine {
       ...saved,
       headers: [...saved.headers, [REPLAYED_HEADER[0].toLowerCase(), REPLAYED_HEADER[1]]],
     }
+  }
+
+  async #screen(screen: Screen): Promise<Begin | { parsedKey: string; body: Uint8Array }> {
+    const { request, method, required, emit, problem } = screen
+    if (!this.#methods.has(method)) return { action: 'pass' }
+    const parsed = parseKey(request.key)
+    if (parsed.result === 'missing') {
+      return required() ? problem('missing-key') : { action: 'pass' }
+    }
+    if (parsed.result === 'invalid') return problem('invalid-key')
+
+    if ((request.contentLength ?? 0) > this.#maxBodyBytes) {
+      emit('too-large')
+      return { action: 'pass' }
+    }
+    const body = await request.body()
+    if (body.byteLength > this.#maxBodyBytes) {
+      emit('too-large')
+      return { action: 'pass' }
+    }
+    return { parsedKey: parsed.key, body }
   }
 
   #emit(type: IdempotencyEventType, ticket: Ticket) {

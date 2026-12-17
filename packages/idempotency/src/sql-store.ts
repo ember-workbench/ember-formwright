@@ -126,6 +126,61 @@ interface Row {
   readonly expires_at?: unknown
 }
 
+function runnerOf(client: SqlClientLike): {
+  dialect: SqlDialect
+  run: (sql: string, values: SqlParameter[]) => Promise<Result>
+} {
+  if ('execute' in client && client.execute instanceof Function) {
+    return {
+      dialect: 'mysql',
+      run: async (sql, values) => {
+        const [result] = await client.execute(sql, values)
+        if (Array.isArray(result)) return { rows: result as Row[], affected: 0 }
+        return {
+          rows: [],
+          affected: Number((result as { affectedRows?: number }).affectedRows ?? 0),
+        }
+      },
+    }
+  }
+  if ('query' in client && client.query instanceof Function) {
+    return {
+      dialect: 'postgres',
+      run: async (sql, values) => {
+        const result = await client.query(sql, values)
+        return { rows: result.rows as Row[], affected: result.rowCount ?? 0 }
+      },
+    }
+  }
+  throw new TypeError('SqlStore needs a pg or a mysql2/promise client.')
+}
+
+function claimValues(dialect: SqlDialect, values: SqlParameter[], now: number): SqlParameter[] {
+  return dialect === 'postgres' ? [...values, now] : values
+}
+
+function statements(t: string, dialect: SqlDialect) {
+  const columns = 'store_key, fingerprint, state, token, status, headers, body, expires_at'
+  return {
+    claim:
+      dialect === 'postgres'
+        ? `INSERT INTO ${t} AS r (${columns}) VALUES (?, ?, 'in-flight', ?, NULL, '[]', NULL, ?) ` +
+          'ON CONFLICT (store_key) DO UPDATE SET fingerprint = excluded.fingerprint, ' +
+          'state = excluded.state, token = excluded.token, status = NULL, headers = excluded.headers, ' +
+          'body = NULL, expires_at = excluded.expires_at WHERE r.expires_at < ?'
+        : `INSERT IGNORE INTO ${t} (${columns}) VALUES (?, ?, 'in-flight', ?, NULL, '[]', NULL, ?)`,
+    takeOver:
+      `UPDATE ${t} SET fingerprint = ?, state = 'in-flight', token = ?, status = NULL, ` +
+      "headers = '[]', body = NULL, expires_at = ? WHERE store_key = ? AND expires_at < ?",
+    read: `SELECT state, fingerprint, status, headers, body, expires_at FROM ${t} WHERE store_key = ?`,
+    complete:
+      `UPDATE ${t} SET state = 'completed', status = ?, headers = ?, body = ?, expires_at = ? ` +
+      "WHERE store_key = ? AND state = 'in-flight' AND token = ?",
+    release: `DELETE FROM ${t} WHERE store_key = ? AND state = 'in-flight' AND token = ?`,
+    expired: `DELETE FROM ${t} WHERE expires_at < ?`,
+  }
+}
+
 /**
  * A store in a SQL database, for an app with more than one process: PostgreSQL with `pg`, or
  * MySQL with `mysql2/promise`. It takes a client or a pool that you make. The package has no
@@ -157,47 +212,12 @@ export class SqlStore implements IdempotencyStore {
    * @param options - The table and the clock.
    */
   constructor(client: SqlClientLike, options: SqlStoreOptions = {}) {
-    if ('execute' in client && client.execute instanceof Function) {
-      this.dialect = 'mysql'
-      this.#run = async (sql, values) => {
-        const [result] = await client.execute(sql, values)
-        if (Array.isArray(result)) return { rows: result as Row[], affected: 0 }
-        return {
-          rows: [],
-          affected: Number((result as { affectedRows?: number }).affectedRows ?? 0),
-        }
-      }
-    } else if ('query' in client && client.query instanceof Function) {
-      this.dialect = 'postgres'
-      this.#run = async (sql, values) => {
-        const result = await client.query(sql, values)
-        return { rows: result.rows as Row[], affected: result.rowCount ?? 0 }
-      }
-    } else {
-      throw new TypeError('SqlStore needs a pg or a mysql2/promise client.')
-    }
+    const { dialect, run } = runnerOf(client)
+    this.dialect = dialect
+    this.#run = run
     this.table = checkTable(options.table ?? DEFAULT_TABLE)
     this.#now = options.now ?? Date.now
-    const t = this.table
-    const columns = 'store_key, fingerprint, state, token, status, headers, body, expires_at'
-    const sql = {
-      claim:
-        this.dialect === 'postgres'
-          ? `INSERT INTO ${t} AS r (${columns}) VALUES (?, ?, 'in-flight', ?, NULL, '[]', NULL, ?) ` +
-            'ON CONFLICT (store_key) DO UPDATE SET fingerprint = excluded.fingerprint, ' +
-            'state = excluded.state, token = excluded.token, status = NULL, headers = excluded.headers, ' +
-            'body = NULL, expires_at = excluded.expires_at WHERE r.expires_at < ?'
-          : `INSERT IGNORE INTO ${t} (${columns}) VALUES (?, ?, 'in-flight', ?, NULL, '[]', NULL, ?)`,
-      takeOver:
-        `UPDATE ${t} SET fingerprint = ?, state = 'in-flight', token = ?, status = NULL, ` +
-        "headers = '[]', body = NULL, expires_at = ? WHERE store_key = ? AND expires_at < ?",
-      read: `SELECT state, fingerprint, status, headers, body, expires_at FROM ${t} WHERE store_key = ?`,
-      complete:
-        `UPDATE ${t} SET state = 'completed', status = ?, headers = ?, body = ?, expires_at = ? ` +
-        "WHERE store_key = ? AND state = 'in-flight' AND token = ?",
-      release: `DELETE FROM ${t} WHERE store_key = ? AND state = 'in-flight' AND token = ?`,
-      expired: `DELETE FROM ${t} WHERE expires_at < ?`,
-    }
+    const sql = statements(this.table, this.dialect)
     this.#sql = this.dialect === 'postgres' ? bindAll(sql) : sql
   }
 
@@ -209,10 +229,7 @@ export class SqlStore implements IdempotencyStore {
       const token = newToken()
       // PostgreSQL inserts or takes over in one statement. MySQL inserts here, and takes over
       // below, only when the row that it reads is expired.
-      const values =
-        this.dialect === 'postgres'
-          ? [storeKey, fingerprint, token, expires, now]
-          : [storeKey, fingerprint, token, expires]
+      const values = claimValues(this.dialect, [storeKey, fingerprint, token, expires], now)
       if ((await this.#run(this.#sql.claim, values)).affected === 1) {
         return { outcome: 'claimed', token }
       }

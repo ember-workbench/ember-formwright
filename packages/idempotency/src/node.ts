@@ -86,6 +86,13 @@ function readable(stream: NodeRequestStream): Promise<void> {
   })
 }
 
+// The whole body is in the buffer. A read of its exact size does not end the stream, so the
+// bytes can go back.
+function readBuffered(request: NodeRequestStream) {
+  const length = request.readableLength
+  return length > 0 ? request.read(length) : null
+}
+
 /**
  * Reads the raw body of a Node.js request, then puts the bytes back. A body parser, a
  * multipart parser or the handler after the middleware reads the same stream from the start.
@@ -105,10 +112,7 @@ export async function readNodeBody(request: NodeRequestStream, limit: number): P
   let size = 0
   while (size <= limit) {
     if (request.complete) {
-      // The whole body is in the buffer. A read of its exact size does not end the stream, so
-      // the bytes can go back.
-      const length = request.readableLength
-      const rest = length > 0 ? request.read(length) : null
+      const rest = readBuffered(request)
       if (rest !== null) chunks.push(rest)
       break
     }
