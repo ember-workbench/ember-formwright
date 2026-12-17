@@ -1,9 +1,7 @@
 import { isNumber } from '@sindresorhus/is'
 import Component from '@glimmer/component'
 import type Owner from '@ember/owner'
-import type { TOC } from '@ember/component/template-only'
 import { tracked } from '@glimmer/tracking'
-import { on } from '@ember/modifier'
 import { fn } from '@ember/helper'
 import { service } from '@ember/service'
 import { associateDestroyableChild } from '@ember/destroyable'
@@ -12,7 +10,6 @@ import FileDropzone from 'ember-file-upload/components/file-dropzone'
 import type { Queue, UploadFile } from 'ember-file-upload'
 import type FileQueueService from 'ember-file-upload/services/file-queue'
 import {
-  ButtonIcon,
   buttonIcon,
   registerControl,
   labelOf,
@@ -23,6 +20,7 @@ import {
   type OptionAccessor,
 } from '@ember-formwright/ember'
 import { messages } from './messages.ts'
+import { DropzoneLabel, StoredFile, UploadEntry, Upload, type Item } from './parts.gts'
 
 /** Uploads a file the user chose, and resolves with what the field stores (an id, a URL, ...). */
 export type UploadFn = (file: UploadFile) => Promise<unknown>
@@ -58,24 +56,6 @@ export interface FileUploadControlSignature {
     /** The button that retries a failed upload. Default "Retry". */
     retryLabel?: string
   }
-}
-
-/** A chosen file that is uploading, or whose upload failed. */
-class Upload {
-  @tracked failed = false
-  @tracked error: string | undefined
-  readonly file: UploadFile
-
-  constructor(file: UploadFile) {
-    this.file = file
-  }
-}
-
-interface Item {
-  value: unknown
-  name: string
-  size: string | undefined
-  kind: string
 }
 
 function asArray(value: unknown): unknown[] {
@@ -122,132 +102,6 @@ export function formatSize(bytes: number, locale?: string): string {
   }).format(size)
 }
 
-interface DropzoneLabelSignature {
-  Args: {
-    id: string
-    active: boolean
-    supported: boolean
-    prompt: string
-    dropLabel: string
-    dropHint: string
-    accept: string | undefined
-  }
-}
-
-const DropzoneLabel: TOC<DropzoneLabelSignature> = <template>
-  <label class="fw-dropzone-label" for={{@id}}>
-    <svg class="fw-dropzone-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-      <path
-        d="M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.8"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-      />
-    </svg>
-    <span class="fw-dropzone-text">
-      {{#if @active}}
-        <strong>{{@dropLabel}}</strong>
-      {{else}}
-        <strong class="fw-dropzone-prompt">{{@prompt}}</strong>
-        {{#if @supported}}<span> {{@dropHint}}</span>{{/if}}
-      {{/if}}
-    </span>
-    {{#if @accept}}
-      <span class="fw-dropzone-accept">{{@accept}}</span>
-    {{/if}}
-  </label>
-</template>
-
-interface RemoveButtonSignature {
-  Args: { name: string; label: string; hasIcon: boolean; onClick: () => void }
-}
-
-const RemoveButton: TOC<RemoveButtonSignature> = <template>
-  <button
-    type="button"
-    class="fw-file-remove"
-    aria-label={{@label}}
-    data-test-fw-remove={{@name}}
-    {{on "click" @onClick}}
-  >{{#if @hasIcon}}<ButtonIcon @role="file-remove" />{{else}}×{{/if}}</button>
-</template>
-
-interface StoredFileSignature {
-  Args: {
-    item: Item
-    locked: boolean
-    hasRemoveIcon: boolean
-    removeLabel: string
-    onRemove: () => void
-  }
-}
-
-const StoredFile: TOC<StoredFileSignature> = <template>
-  <li class="fw-file" data-test-fw-file={{@item.name}}>
-    <span class="fw-file-kind" aria-hidden="true">{{@item.kind}}</span>
-    <span class="fw-file-name">{{@item.name}}</span>
-    {{#if @item.size}}<span class="fw-file-size">{{@item.size}}</span>{{/if}}
-    {{#unless @locked}}
-      <RemoveButton
-        @name={{@item.name}}
-        @label={{@removeLabel}}
-        @hasIcon={{@hasRemoveIcon}}
-        @onClick={{@onRemove}}
-      />
-    {{/unless}}
-  </li>
-</template>
-
-interface UploadEntrySignature {
-  Args: {
-    upload: Upload
-    kind: string
-    size: string
-    hasRemoveIcon: boolean
-    removeLabel: string
-    uploadingLabel: string
-    retryLabel: string
-    onRetry: () => void
-    onDismiss: () => void
-  }
-}
-
-const UploadEntry: TOC<UploadEntrySignature> = <template>
-  <li
-    class="fw-file fw-file--{{if @upload.failed 'failed' 'uploading'}}"
-    data-test-fw-file={{@upload.file.name}}
-    data-test-fw-upload-state={{if @upload.failed "failed" "uploading"}}
-  >
-    <span class="fw-file-kind" aria-hidden="true">{{@kind}}</span>
-    <span class="fw-file-name">{{@upload.file.name}}</span>
-    {{#if @upload.failed}}
-      <span class="fw-file-error" data-test-fw-upload-error>{{@upload.error}}</span>
-      <button
-        type="button"
-        class="fw-file-retry"
-        data-test-fw-retry={{@upload.file.name}}
-        {{on "click" @onRetry}}
-      ><ButtonIcon @role="file-retry" />{{@retryLabel}}</button>
-      <RemoveButton
-        @name={{@upload.file.name}}
-        @label={{@removeLabel}}
-        @hasIcon={{@hasRemoveIcon}}
-        @onClick={{@onDismiss}}
-      />
-    {{else}}
-      <span class="fw-file-size">{{@size}}</span>
-      <progress
-        class="fw-file-progress"
-        max="100"
-        value={{@upload.file.progress}}
-        aria-label={{@uploadingLabel}}
-      ></progress>
-    {{/if}}
-  </li>
-</template>
-
 /**
  * A Formwright control for choosing files: a native file input inside an ember-file-upload drop
  * zone, and the list of chosen files with a remove button each. `file` stores one, `files` an
@@ -271,6 +125,10 @@ export class FileUploadControl extends Component<FileUploadControlSignature> {
 
   get multiple(): boolean {
     return false
+  }
+
+  get controlClass(): string {
+    return this.multiple ? 'fw-file-control fw-file-control--multiple' : 'fw-file-control'
   }
 
   get locked(): boolean {
@@ -418,7 +276,7 @@ export class FileUploadControl extends Component<FileUploadControlSignature> {
 
   <template>
     <div
-      class="fw-file-control{{if this.multiple ' fw-file-control--multiple'}}"
+      class={{this.controlClass}}
       data-test-fw-control={{@type}}
       data-fw-name={{@name}}
       data-uploading={{if this.isUploading ""}}
