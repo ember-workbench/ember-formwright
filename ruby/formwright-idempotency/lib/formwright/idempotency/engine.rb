@@ -14,14 +14,26 @@ module Formwright
     # - +:proceed+: run the handler, then call {Engine#finish} with its response, or
     #   {Engine#abort} on an exception. +ticket+ is set.
     Begin = Data.define(:action, :response, :ticket, :reason) do
-      def self.pass(reason) = new(action: :pass, response: nil, ticket: nil, reason: reason)
-      def self.respond(response) = new(action: :respond, response: response, ticket: nil, reason: nil)
-      def self.proceed(ticket) = new(action: :proceed, response: nil, ticket: ticket, reason: nil)
+      def self.pass(reason)
+        new(action: :pass, response: nil, ticket: nil, reason: reason)
+      end
+
+      def self.respond(response)
+        new(action: :respond, response: response, ticket: nil, reason: nil)
+      end
+
+      def self.proceed(ticket)
+        new(action: :proceed, response: nil, ticket: ticket, reason: nil)
+      end
     end
 
     # The protocol in one class, with no framework. A middleware calls {#begin} before the
     # handler, then {#finish} or {#abort}. The engine is thread-safe when its store is.
     class Engine
+      # One request in the engine: the upper-case method, the path and the start time.
+      Call = Data.define(:verb, :path, :started)
+      private_constant :Call
+
       attr_reader :store, :ttl, :lock_timeout, :max_body_bytes, :max_response_bytes
 
       # @param store [#claim, #complete, #release] the place that keeps the records (required)
@@ -35,6 +47,7 @@ module Formwright
       # @param max_response_bytes [Integer] a bigger response is replayed with an empty body
       # @param save_headers [Array<String>] more response headers to keep
       # @param on_event [#call, nil] gets each {Event}; the default is {Events::WARN}
+      # skillsaw-exempt CQ-PARAM: Public API. A change of the parameters breaks the callers.
       def initialize(store:, methods: DEFAULTS[:methods], required: false, ttl: DEFAULTS[:ttl],
                      lock_timeout: DEFAULTS[:lock_timeout], save_server_errors: false,
                      max_body_bytes: DEFAULTS[:max_body_bytes], max_response_bytes: DEFAULTS[:max_response_bytes],
@@ -66,39 +79,22 @@ module Formwright
       # @param content_type [String, nil] the value of the Content-Type header
       # @param content_length [Integer, nil] the value of the Content-Length header, if known
       # @return [Begin]
+      # skillsaw-exempt CQ-PARAM: Public API. A change of the parameters breaks the callers.
       def begin(request_method:, path:, target:, key:, scope:, body:, content_type: nil, content_length: nil)
-        started = Engine.now
-        method = request_method.to_s.upcase
-        return Begin.pass(:method) unless @methods.include?(method)
+        call = Call.new(verb: request_method.to_s.upcase, path: path, started: Engine.now)
+        return Begin.pass(:method) unless @methods.include?(call.verb)
 
         parsed = Idempotency.parse_key(key)
-        if parsed.missing?
-          return Begin.pass(:missing_key) unless @required.call(path, method)
-
-          return problem("missing-key", method, path, started)
-        end
-        return problem("invalid-key", method, path, started) if parsed.invalid?
-
-        return too_large(method, path, started) if content_length && content_length > @max_body_bytes
+        early = key_problem(parsed, call) || length_pass(content_length, call)
+        return early if early
 
         bytes = body.call
-        return too_large(method, path, started) if bytes.bytesize > @max_body_bytes
+        return too_large(call) if bytes.bytesize > @max_body_bytes
 
-        scope_value = scope.call
-        store_key = Idempotency.store_key(scope_value, method, path, parsed.key)
-        report_anonymous(method, path, store_key, started) if scope_value == "anonymous"
-        print = Idempotency.fingerprint(request_method: method, target: target, content_type: content_type, body: bytes)
-        claim = @store.claim(store_key, print, @lock_timeout)
-        if claim.claimed?
-          emit("claimed", method, path, store_key, started)
-          return Begin.proceed(Ticket.new(store_key: store_key, token: claim.token, request_method: method,
-                                          path: path, started: started))
-        end
-        return problem("key-reused", method, path, started, store_key) if claim.fingerprint != print
-        return problem("in-progress", method, path, started, store_key) if claim.in_flight?
-
-        emit("replayed", method, path, store_key, started)
-        Begin.respond(replay(claim.response))
+        store_key = store_key_of(call, scope.call, parsed.key)
+        print = Idempotency.fingerprint(request_method: call.verb, target: target, content_type: content_type,
+                                        body: bytes)
+        claim_record(call, store_key, print)
       end
 
       # Saves or releases the record after the handler, by the status of its response.
@@ -114,7 +110,7 @@ module Formwright
         headers = Idempotency.saved_headers(response.headers, @save_headers)
         @store.complete(ticket.store_key, ticket.token,
                         SavedResponse.new(status: response.status, headers: headers, body: body), @ttl)
-        emit("saved", ticket.request_method, ticket.path, ticket.store_key, ticket.started)
+        emit("saved", ticket_call(ticket), ticket.store_key)
         nil
       end
 
@@ -123,7 +119,7 @@ module Formwright
       # @param ticket [Ticket] the ticket from {#begin}
       def abort(ticket)
         @store.release(ticket.store_key, ticket.token)
-        emit("released", ticket.request_method, ticket.path, ticket.store_key, ticket.started)
+        emit("released", ticket_call(ticket), ticket.store_key)
         nil
       end
 
@@ -142,7 +138,7 @@ module Formwright
       # @param path [String]
       # @return [SavedResponse]
       def refuse_missing_key(request_method:, path:)
-        problem("missing-key", request_method.to_s.upcase, path, Engine.now).response
+        problem("missing-key", Call.new(verb: request_method.to_s.upcase, path: path, started: Engine.now)).response
       end
 
       # @return [Float] the monotonic time in milliseconds
@@ -151,6 +147,18 @@ module Formwright
       end
 
       private
+
+      def key_problem(parsed, call)
+        return problem("invalid-key", call) if parsed.invalid?
+        return unless parsed.missing?
+        return Begin.pass(:missing_key) unless @required.call(call.path, call.verb)
+
+        problem("missing-key", call)
+      end
+
+      def length_pass(content_length, call)
+        too_large(call) if content_length && content_length > @max_body_bytes
+      end
 
       def required_check(required)
         case required
@@ -163,30 +171,57 @@ module Formwright
         end
       end
 
-      def problem(name, method, path, started, store_key = nil)
-        emit(name, method, path, store_key, started)
+      def store_key_of(call, scope_value, key)
+        store_key = Idempotency.store_key(scope_value, call.verb, call.path, key)
+        report_anonymous(call, store_key) if scope_value == "anonymous"
+        store_key
+      end
+
+      def claim_record(call, store_key, print)
+        claim = @store.claim(store_key, print, @lock_timeout)
+        case
+        when claim.claimed? then start(call, store_key, claim.token)
+        when claim.fingerprint != print then problem("key-reused", call, store_key)
+        when claim.in_flight? then problem("in-progress", call, store_key)
+        else
+          emit("replayed", call, store_key)
+          Begin.respond(replay(claim.response))
+        end
+      end
+
+      def start(call, store_key, token)
+        emit("claimed", call, store_key)
+        Begin.proceed(Ticket.new(store_key: store_key, token: token, request_method: call.verb,
+                                 path: call.path, started: call.started))
+      end
+
+      def ticket_call(ticket)
+        Call.new(verb: ticket.request_method, path: ticket.path, started: ticket.started)
+      end
+
+      def problem(name, call, store_key = nil)
+        emit(name, call, store_key)
         Begin.respond(Idempotency.problem_response(name))
       end
 
-      def too_large(method, path, started)
-        emit("too-large", method, path, nil, started)
+      def too_large(call)
+        emit("too-large", call, nil)
         Begin.pass(:too_large)
       end
 
-      def report_anonymous(method, path, store_key, started)
-        return if @anonymous_reported || !@required.call(path, method)
-
-        first = @anonymous_lock.synchronize do
-          next false if @anonymous_reported
-
-          @anonymous_reported = true
-        end
-        emit("anonymous-scope", method, path, store_key, started) if first
+      def report_anonymous(call, store_key)
+        emit("anonymous-scope", call, store_key) if first_anonymous?(call)
       end
 
-      def emit(type, method, path, store_key, started)
-        @on_event.call(Event.new(type: type, request_method: method, path: path, store_key: store_key,
-                                 duration: Engine.now - started))
+      def first_anonymous?(call)
+        return false if @anonymous_reported || !@required.call(call.path, call.verb)
+
+        @anonymous_lock.synchronize { @anonymous_reported ? false : (@anonymous_reported = true) }
+      end
+
+      def emit(type, call, store_key)
+        @on_event.call(Event.new(type: type, request_method: call.verb, path: call.path, store_key: store_key,
+                                 duration: Engine.now - call.started))
       end
     end
   end
