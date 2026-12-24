@@ -1,7 +1,16 @@
 import { module, test } from 'qunit'
 import { setupTest } from 'test-app/tests/helpers'
 import { hasControl, registerControl, lookupControl } from '@ember-formwright/ember'
-import { fieldsOf, logicOf, pickControl, type FieldDescriptor } from '@ember-formwright/json-schema'
+import {
+  activeFields,
+  defaultsOf,
+  fieldsOf,
+  fillContainers,
+  logicOf,
+  matches,
+  pickControl,
+  type FieldDescriptor,
+} from '@ember-formwright/json-schema'
 
 const signup = {
   $schema: 'https://json-schema.org/draft/2020-12/schema',
@@ -224,5 +233,171 @@ module('Integration | schema fields', function (hooks) {
       ],
     )
     assert.deepEqual(dependents, [{ key: 'a', part: { required: ['c'], fields: [] } }])
+  })
+
+  test('a new model gets a copy of each default, at each level', function (assert) {
+    const schema = {
+      type: 'object',
+      properties: {
+        lines: { type: 'array', default: [{ sku: 'A', tags: ['x'] }], items: { type: 'object' } },
+        size: { type: 'object', default: { box: { width: 1 } } },
+        plan: { oneOf: [{ type: 'object' }, { type: 'object' }] },
+        count: { type: 'integer', default: 0 },
+        name: { type: 'string' },
+      },
+    }
+    const model = defaultsOf(fieldsOf(schema)) as any
+    assert.deepEqual(model, {
+      lines: [{ sku: 'A', tags: ['x'] }],
+      size: { box: { width: 1 } },
+      plan: {},
+      count: 0,
+    })
+    model.lines[0].sku = 'B'
+    model.lines[0].tags.push('y')
+    model.size.box.width = 2
+    assert.deepEqual(schema.properties.lines.default, [{ sku: 'A', tags: ['x'] }])
+    assert.deepEqual(schema.properties.size.default, { box: { width: 1 } })
+  })
+
+  test('the logic does not show a field that the schema hides', function (assert) {
+    const schema = {
+      type: 'object',
+      properties: {
+        kind: { type: 'string' },
+        secret: { type: 'string', 'x-formwright': { hidden: true } },
+      },
+      if: { properties: { kind: { const: 'a' } } },
+      then: { properties: { secret: { minLength: 3 }, more: { type: 'string' } } },
+    }
+    const shown = activeFields(fieldsOf(schema), logicOf(schema), { kind: 'a' }, {})
+    assert.deepEqual(
+      shown.map(f => f.key),
+      ['kind', 'more'],
+    )
+  })
+
+  test('allOf keeps the dependents of each part', function (assert) {
+    const { dependents } = logicOf({
+      type: 'object',
+      allOf: [
+        { dependencies: { a: ['b'] }, dependentRequired: { x: ['y'] } },
+        { dependencies: { c: ['d'] }, dependentRequired: { x: ['z'] } },
+        { dependentSchemas: { x: { required: ['p'] } } },
+        { dependentSchemas: { x: { required: ['q'] } } },
+      ],
+    })
+    assert.deepEqual(
+      dependents.map(d => [d.key, d.part.required]),
+      [
+        ['x', ['y', 'z']],
+        ['a', ['b']],
+        ['c', ['d']],
+        ['x', ['p', 'q']],
+      ],
+    )
+  })
+
+  test('a condition and a branch can point into $defs', function (assert) {
+    const schema = {
+      $defs: { US: { const: 'US' }, Line: { type: 'object', required: ['sku'] } },
+      type: 'object',
+      properties: {
+        order: {
+          oneOf: [
+            { title: 'Note', type: 'object', required: ['text'] },
+            { title: 'Line', type: 'object', properties: { line: { $ref: '#/$defs/Line' } } },
+          ],
+        },
+      },
+      if: { properties: { country: { $ref: '#/$defs/US' } } },
+      then: { required: ['zip'] },
+    }
+    const test = logicOf(schema).conditions[0]!.test
+    assert.true(matches(test, { country: 'US' }))
+    assert.false(matches(test, { country: 'CA' }))
+    const branch = fieldsOf(schema)[0]!.branches![1]!
+    assert.true(matches(branch.schema, { line: { sku: 'x' } }))
+    assert.false(matches(branch.schema, { line: {} }))
+  })
+
+  test('a format with no control of its own gives an input', function (assert) {
+    const fields = fieldsOf({
+      type: 'object',
+      properties: { a: { format: 'uuid' }, b: { format: 'constructor' } },
+    })
+    assert.deepEqual(byKey(fields, 'a').controls, ['input'])
+    assert.deepEqual(byKey(fields, 'b').controls, ['input'])
+  })
+
+  test('a branch has the properties next to its oneOf', function (assert) {
+    const [payment] = fieldsOf({
+      type: 'object',
+      properties: {
+        payment: {
+          type: 'object',
+          title: 'Payment',
+          required: ['amount'],
+          properties: { kind: { type: 'string' }, amount: { type: 'number' } },
+          oneOf: [
+            { title: 'Card', properties: { kind: { const: 'card' }, number: { type: 'string' } } },
+            { properties: { kind: { const: 'bank' }, iban: { type: 'string' } } },
+          ],
+        },
+      },
+    })
+    assert.strictEqual(payment!.discriminator, 'kind')
+    assert.deepEqual(
+      payment!.branches!.map(b => [b.title, b.value, b.fields.map(f => [f.key, f.required])]),
+      [
+        [
+          'Card',
+          'card',
+          [
+            ['amount', true],
+            ['number', false],
+          ],
+        ],
+        [
+          'Option 2',
+          'bank',
+          [
+            ['amount', true],
+            ['iban', false],
+          ],
+        ],
+      ],
+    )
+  })
+
+  test('a container with a null default gets a value to edit', function (assert) {
+    const fields = fieldsOf({
+      type: 'object',
+      properties: {
+        address: { type: 'object', properties: { city: {} }, default: null },
+        lines: { type: 'array', items: { type: 'object' }, default: null },
+      },
+    })
+    const model = {}
+    fillContainers(model, fields)
+    assert.deepEqual(model, { address: {}, lines: [] })
+  })
+
+  test('a rule can point into $defs', function (assert) {
+    const schema = {
+      $defs: { Starter: { const: 'starter' } },
+      type: 'object',
+      properties: {
+        seats: {
+          type: 'integer',
+          'x-formwright': {
+            rule: { effect: 'hide', when: { path: 'plan', schema: { $ref: '#/$defs/Starter' } } },
+          },
+        },
+      },
+    }
+    const shown = (plan: string) => activeFields(fieldsOf(schema), undefined, {}, { plan }).length
+    assert.strictEqual(shown('starter'), 0)
+    assert.strictEqual(shown('team'), 1)
   })
 })

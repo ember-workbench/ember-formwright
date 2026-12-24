@@ -201,4 +201,62 @@ module('Integration | SchemaForm logic', function (hooks) {
     const each = (performance.now() - start) / 10
     assert.true(each <= 16, `${each.toFixed(2)} ms for each run`)
   })
+
+  test('a condition on a value of a nested object follows that value', async function (assert) {
+    const schema = {
+      type: 'object',
+      properties: {
+        address: { type: 'object', properties: { country: { type: 'string' } } },
+        taxId: { type: 'string' },
+      },
+      if: {
+        properties: {
+          address: { properties: { country: { const: 'US' } }, required: ['country'] },
+        },
+      },
+      then: { required: ['taxId'] },
+    }
+    const model = { address: {} }
+    await render(<template><SchemaForm @schema={{schema}} @model={{model}} /></template>)
+
+    assert.false(isRequired('taxId'))
+    await new SchemaFormHarness().field('address.country').fillIn('US')
+    assert.true(isRequired('taxId'))
+  })
+
+  test('objects and lists of a branch, of the logic and of a list item have a value to edit', async function (assert) {
+    const size = { type: 'object', properties: { width: { type: 'integer', default: 1 } } }
+    const lines = { type: 'array', items: { type: 'object', properties: { size } } }
+    const schema = {
+      type: 'object',
+      properties: {
+        kind: { type: 'string' },
+        lines,
+        payment: {
+          oneOf: [
+            { type: 'object', properties: { card: { type: 'object', properties: { no: {} } } } },
+            { type: 'object', properties: { bank: { type: 'object', properties: { iban: {} } } } },
+          ],
+        },
+      },
+      if: { properties: { kind: { const: 'box' } }, required: ['kind'] },
+      then: { properties: { box: size, more: lines } },
+    }
+    const model: Record<string, any> = { lines: [{}] }
+    await render(<template><SchemaForm @schema={{schema}} @model={{model}} /></template>)
+    const ui = new SchemaFormHarness()
+
+    await ui.field('lines.0.size.width').fillIn('4')
+    assert.strictEqual(model['lines'][0].size.width, 4, 'an item that the model had')
+    await ui.field('payment.card.no').fillIn('4111')
+    assert.strictEqual(model['payment'].card.no, '4111', 'the first branch')
+    await ui.selectBranch('payment', 1)
+    await ui.field('payment.bank.iban').fillIn('DE89')
+    assert.strictEqual(model['payment'].bank.iban, 'DE89', 'a branch that the user picks')
+    await ui.field('kind').fillIn('box')
+    await ui.field('box.width').fillIn('7')
+    assert.strictEqual(model['box'].width, 7, 'an object that the logic adds')
+    await ui.list('more').add()
+    assert.deepEqual(model['more'], [{ size: { width: 1 } }], 'a list that the logic adds')
+  })
 })

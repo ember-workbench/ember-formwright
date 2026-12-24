@@ -1,6 +1,7 @@
 import { module, test } from 'qunit'
 import { setupRenderingTest } from 'test-app/tests/helpers'
-import { render } from '@ember/test-helpers'
+import { render, settled } from '@ember/test-helpers'
+import { tracked } from '@glimmer/tracking'
 import { a11yAudit } from 'ember-a11y-testing/test-support'
 import { Form, type ControlSignature } from '@ember-formwright/ember'
 import { SchemaFields, SchemaForm } from '@ember-formwright/json-schema'
@@ -35,6 +36,10 @@ const signup = {
       },
     },
   },
+}
+
+class SchemaState {
+  @tracked schema: object = { type: 'object', properties: { name: { type: 'string' } } }
 }
 
 const MapPicker: TOC<ControlSignature<unknown>> = <template>
@@ -180,5 +185,47 @@ module('Integration | SchemaForm', function (hooks) {
     const ui = new SchemaFormHarness('app')
     assert.strictEqual(ui.field('email').label, 'Email')
     await ui.part('submit').should.readAs('Save')
+  })
+
+  test('a new item gets the defaults of its fields, at each level', async function (assert) {
+    const schema = {
+      type: 'object',
+      properties: {
+        lines: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              sku: { type: 'string', default: 'A1' },
+              note: { type: 'string' },
+              tags: { type: 'array', items: { type: 'string' }, default: ['new'] },
+              size: { type: 'object', properties: { width: { type: 'integer', default: 1 } } },
+              parts: { type: 'array', items: { type: 'object', properties: { id: {} } } },
+            },
+          },
+        },
+      },
+    }
+    const model: { lines: Record<string, unknown>[] } = { lines: [] }
+    await render(<template><SchemaForm @schema={{schema}} @model={{model}} /></template>)
+    await new SchemaFormHarness().list('lines').add()
+
+    assert.deepEqual(model.lines, [{ sku: 'A1', tags: ['new'], size: { width: 1 }, parts: [] }])
+    assert.notStrictEqual(
+      model.lines[0]!['tags'],
+      schema.properties.lines.items.properties.tags.default,
+      'the item has its own copy',
+    )
+  })
+
+  test('a new @schema validates the form', async function (assert) {
+    const state = new SchemaState()
+    const model = { name: 'Ada' }
+    await render(<template><SchemaForm @schema={{state.schema}} @model={{model}} /></template>)
+    const ui = new SchemaFormHarness()
+    state.schema = { type: 'object', properties: { name: { type: 'string', minLength: 5 } } }
+    await settled()
+    await ui.submit()
+    assert.deepEqual(ui.errorsAt('name'), ['Enter 5 characters or more'])
   })
 })
