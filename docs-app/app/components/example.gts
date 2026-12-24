@@ -95,7 +95,11 @@ export class Example extends Component<ExampleSignature> {
 
   copy = async () => {
     const text = this.tab.isTest ? (this.example.test ?? '') : this.example.source
-    await navigator.clipboard?.writeText(text)
+    try {
+      await navigator.clipboard.writeText(text)
+    } catch {
+      return // A page with no HTTPS has no clipboard, and the reader can refuse it.
+    }
     this.copied = true
     setTimeout(() => (this.copied = false), 1500)
   }
