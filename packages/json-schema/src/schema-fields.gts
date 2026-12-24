@@ -5,7 +5,7 @@ import { get } from '@ember/object'
 import { modifier } from 'ember-modifier'
 import type Owner from '@ember/owner'
 import type { ComponentLike } from '@glint/template'
-import { isPlainObject } from '@sindresorhus/is'
+import { isObject, isPlainObject, isString } from '@sindresorhus/is'
 import { lookupControl, translate } from '@ember-formwright/ember'
 import {
   activeFields,
@@ -140,12 +140,20 @@ function watchedKeys(fields: readonly FieldDescriptor[], logic?: FieldLogic): Se
   ]
   parts.forEach(part => part.fields.forEach(f => keys.add(f.key)))
   logic?.dependents.forEach(d => keys.add(d.key))
-  for (const condition of logic?.conditions ?? []) {
-    const properties = condition.test['properties']
-    if (isPlainObject(properties)) Object.keys(properties).forEach(k => keys.add(k))
-  }
   return keys
 }
+
+/** Reads each value that a condition tests with `get`, also in nested objects. */
+function watchTest(test: unknown, value: unknown): void {
+  if (!isPlainObject(test) || !isObject(value)) return
+  const properties = isPlainObject(test['properties']) ? test['properties'] : {}
+  for (const [key, child] of Object.entries(properties)) watchTest(child, get(value, key))
+  for (const key of [test['required']].flat()) if (isString(key)) get(value, key)
+  for (const part of COMBINED.flatMap(keyword => test[keyword])) watchTest(part, value)
+}
+
+/** The keywords that test the same value with more schemas. */
+const COMBINED = ['allOf', 'anyOf', 'oneOf', 'not'] as const
 
 /** The paths, from the root of the model, that the rules of these fields read. */
 function rulePaths(fields: readonly FieldDescriptor[], logic?: FieldLogic): Set<string> {
@@ -334,6 +342,7 @@ export default class SchemaFields extends Component<SchemaFieldsSignature> {
     const root = this.overrides.root.state.model
     // Read each value that the logic and the rules test with `get`, so a change re-renders.
     for (const key of watchedKeys(this.fields, this.logic)) get(model, key)
+    for (const condition of this.logic?.conditions ?? []) watchTest(condition.test, model)
     for (const path of rulePaths(this.fields, this.logic)) get(root, path)
     return activeFields(
       this.fields,
