@@ -1,7 +1,6 @@
 import { createHighlighterCore, type HighlighterCore, type LanguageInput } from 'shiki/core'
 import { createOnigurumaEngine } from 'shiki/engine/oniguruma'
-
-let instance: Promise<HighlighterCore> | undefined
+import { loadOnce } from './load-once.ts'
 
 /**
  * The grammars that only a few pages use, such as the server languages of idempotent submits.
@@ -50,9 +49,7 @@ export function rehypeFenceLanguages(shiki: HighlighterCore) {
 }
 
 /** One Shiki instance for the pages and the example frames. */
-export function highlighter(): Promise<HighlighterCore> {
-  return (instance ??= createGuideHighlighter())
-}
+export const highlighter = loadOnce(createGuideHighlighter)
 
 /** A new Shiki instance with the grammars that most pages use. */
 export function createGuideHighlighter(): Promise<HighlighterCore> {
