@@ -1,20 +1,28 @@
 import { isArray, isPlainObject } from '@sindresorhus/is'
 import type { FieldDescriptor } from './fields.ts'
 
+/** A copy of a `default`, at each level: the form edits the copy, not the schema. */
+function copyOf(value: unknown): unknown {
+  if (isArray(value)) return value.map(item => copyOf(item))
+  if (!isPlainObject(value)) return value
+  return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, copyOf(item)]))
+}
+
 /**
- * The value that a new model gets for a field: a copy of its `default`, else an empty object for
- * an object or a choice (with the defaults of its fields), an empty list for a list, and nothing
- * for a field with no default.
+ * The value of a field with no default: an empty object for an object or a choice (with the
+ * defaults of its fields), an empty list for a list, and nothing for one value.
  */
-function startValue(field: FieldDescriptor): unknown {
-  const value = field.schema['default']
-  if (isArray(value)) return [...value]
-  if (isPlainObject(value)) return { ...value }
-  if (value !== undefined) return value
+function emptyValue(field: FieldDescriptor): unknown {
   if (field.kind === 'list') return []
   if (field.kind === 'object') return defaultsOf(field.fields ?? [])
   if (field.kind === 'choice') return {}
   return undefined
+}
+
+/** The value that a new model gets for a field: a copy of its `default`, else its empty value. */
+function startValue(field: FieldDescriptor): unknown {
+  const value = field.schema['default']
+  return value === undefined ? emptyValue(field) : copyOf(value)
 }
 
 /** A new value from the `default` of each field. An object gets its own defaults; a list is empty. */
