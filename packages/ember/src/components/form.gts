@@ -1,3 +1,4 @@
+import { isFunction } from '@sindresorhus/is'
 import Component from '@glimmer/component'
 import type Owner from '@ember/owner'
 import { tracked } from '@glimmer/tracking'
@@ -324,7 +325,9 @@ export default class Form<M extends object = object>
 
   /** `''` for form-level errors. A scoped form also shows its parent's errors at its paths. */
   errorsFor(path: Path<M> | ''): string[] {
-    const own = (this.errors as AnyErrorMap)[path] ?? []
+    const found = (this.errors as AnyErrorMap)[path]
+    // A path can have the name of a member of `Object`, such as `constructor`.
+    const own = isFunction(found) ? [] : (found ?? [])
     const scope = this.args.scope
     const inherited =
       scope !== undefined && path !== '' && this.args.parent
