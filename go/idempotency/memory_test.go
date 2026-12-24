@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/joegaudet/ember-formwright/go/idempotency"
-	"github.com/joegaudet/ember-formwright/go/idempotency/storetest"
+	"github.com/ember-workbench/ember-formwright/go/idempotency"
+	"github.com/ember-workbench/ember-formwright/go/idempotency/storetest"
 )
 
 // fakeClock is a clock that a test moves by hand. It is safe for concurrent use.

@@ -21,7 +21,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/joegaudet/ember-formwright/go/idempotency"
+	"github.com/ember-workbench/ember-formwright/go/idempotency"
 )
 
 const testKey = "8e03978e-40d5-43e8-bc93-6894a57f9324"

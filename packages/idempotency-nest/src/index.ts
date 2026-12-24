@@ -55,6 +55,31 @@ const RAW_BODY =
 const one = (value: string | readonly string[] | undefined) =>
   Array.isArray(value) ? value.join(', ') : (value as string | undefined)
 
+/** The fields of the engine input that come from the request line and the headers. */
+function describeRequest(req: NestRequestLike) {
+  const target = req.originalUrl ?? req.url ?? '/'
+  const query = target.indexOf('?')
+  const length = one(req.headers['content-length'])
+  return {
+    method: req.method ?? 'GET',
+    path: query < 0 ? target : target.slice(0, query),
+    target,
+    key: one(req.headers['idempotency-key']),
+    contentType: one(req.headers['content-type']),
+    contentLength: length === undefined ? null : Number(length),
+  }
+}
+
+async function readBody(
+  req: NestRequestLike,
+  stream: IncomingMessage,
+  limit: number,
+): Promise<Uint8Array> {
+  if (req.rawBody instanceof Uint8Array) return req.rawBody
+  if (stream.readableEnded && hasNodeBody(req.headers)) throw new Error(RAW_BODY)
+  return readNodeBody(stream, limit)
+}
+
 /**
  * Requires an `Idempotency-Key` on a route, or on each route of a controller. A request with
  * no key gets 400. Use it as `@Idempotent()` above the method or the class.
@@ -91,6 +116,14 @@ export class IdempotencyInterceptor implements NestInterceptor {
     this.#reflector = reflector
   }
 
+  #isRequired(context: ExecutionContext): boolean {
+    const required = this.#reflector.getAllAndOverride<boolean | undefined>(IDEMPOTENT_METADATA, [
+      context.getHandler(),
+      context.getClass(),
+    ])
+    return required === true
+  }
+
   /**
    * Claims the key before the handler, or sends the saved response. Saves the response of the
    * handler. An exception of the handler releases the key.
@@ -108,27 +141,11 @@ export class IdempotencyInterceptor implements NestInterceptor {
     const stream = req.raw ?? req
     const res = reply.raw ?? reply
     const engine = this.#engine
-    const target = req.originalUrl ?? req.url ?? '/'
-    const query = target.indexOf('?')
-    const length = one(req.headers['content-length'])
-    const required = this.#reflector.getAllAndOverride<boolean | undefined>(IDEMPOTENT_METADATA, [
-      context.getHandler(),
-      context.getClass(),
-    ])
     const begin = await engine.begin({
-      method: req.method ?? 'GET',
-      path: query < 0 ? target : target.slice(0, query),
-      target,
-      key: one(req.headers['idempotency-key']),
-      contentType: one(req.headers['content-type']),
-      contentLength: length === undefined ? null : Number(length),
-      required: required === true,
+      ...describeRequest(req),
+      required: this.#isRequired(context),
       scope: async () => defaultScope(await this.#scope(req), one(req.headers.authorization)),
-      body: async () => {
-        if (req.rawBody instanceof Uint8Array) return req.rawBody
-        if (stream.readableEnded && hasNodeBody(req.headers)) throw new Error(RAW_BODY)
-        return readNodeBody(stream, engine.maxBodyBytes)
-      },
+      body: async () => readBody(req, stream, engine.maxBodyBytes),
     })
     if (begin.action === 'pass') return next.handle()
     if (begin.action === 'respond') {
@@ -182,17 +199,20 @@ function handlesResponse(context: ExecutionContext): boolean {
 /** The statuses that have no body. */
 const EMPTY = new Set([204, 205, 304])
 
+function setSavedHeaders(res: ServerResponse, headers: SavedResponse['headers']): void {
+  const grouped = new Map<string, string[]>()
+  for (const [name, value] of headers) grouped.set(name, [...(grouped.get(name) ?? []), value])
+  for (const [name, values] of grouped)
+    res.setHeader(name, values.length === 1 ? (values[0] as string) : values)
+}
+
 /**
  * Sets the saved status and headers on the Node.js response, and gives the body to Nest. The
  * interceptor does not use `res.set` of Express, because it adds a charset to `Content-Type`.
  */
 function replay(res: ServerResponse, saved: SavedResponse): StreamableFile | undefined {
   res.statusCode = saved.status
-  const grouped = new Map<string, string[]>()
-  for (const [name, value] of saved.headers)
-    grouped.set(name, [...(grouped.get(name) ?? []), value])
-  for (const [name, values] of grouped)
-    res.setHeader(name, values.length === 1 ? (values[0] as string) : values)
+  setSavedHeaders(res, saved.headers)
   const { body } = saved
   if (EMPTY.has(saved.status) || body.byteLength === 0) return undefined
   return new StreamableFile(Buffer.from(body.buffer, body.byteOffset, body.byteLength))

@@ -174,6 +174,13 @@ raw-string storage and labels for inline display.
 npm install @ember-formwright/maskito @maskito/core
 ```
 
+Or copy the source into your app, so that you can change it
+([Copy the source](../getting-started/copy.md)):
+
+```bash
+npx ember-formwright add maskito
+```
+
 <Example @name="data-maskito" @title="Phone and postal code masks" />
 
 Any Maskito options work as `@mask`, including the generators in `@maskito/kit` for numbers,

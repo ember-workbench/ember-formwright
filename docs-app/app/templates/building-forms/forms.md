@@ -162,7 +162,7 @@ and global settings in `config/environment.js`. Formwright leaves those to your 
 
 Notify from `@didSubmit` and `@failedSubmit`. Guard routes with `f.state.isDirty`. Style with
 the stable `.fw-*` classes and `data-*` states. Test with the `data-test-fw-*` selectors. The
-[migration guide](https://github.com/joegaudet/ember-formwright/blob/main/MIGRATION.md) has a
+[migration guide](https://github.com/ember-workbench/ember-formwright/blob/main/MIGRATION.md) has a
 recipe for each.
 
 </div>

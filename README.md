@@ -171,6 +171,7 @@ they rendered or last saved.
 | [`@ember-formwright/tiptap`](packages/tiptap)                 | A `rich-text` control with a toolbar, storing HTML or JSON, powered by Tiptap.                                        |
 | [`@ember-formwright/layouts`](packages/layouts)               | Field layouts (horizontal, compact, checkbox-after) and an `Actions` bar.                                             |
 | [`@ember-formwright/test-support`](packages/test-support)     | Form harnesses for tests.                                                                                             |
+| [`ember-formwright`](packages/cli)                            | A CLI that copies the source of the components into your app (`npx ember-formwright add form`), as shadcn/ui does.    |
 
 ## Testing
 

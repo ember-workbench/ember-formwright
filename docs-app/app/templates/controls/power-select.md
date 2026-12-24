@@ -7,6 +7,13 @@
 npm install @ember-formwright/power-select ember-power-select ember-basic-dropdown ember-concurrency
 ```
 
+Or copy the source into your app, so that you can change it
+([Copy the source](../getting-started/copy.md)):
+
+```bash
+npx ember-formwright add power-select
+```
+
 ```ts
 // app/app.ts
 import { registerPowerSelectControls } from '@ember-formwright/power-select'

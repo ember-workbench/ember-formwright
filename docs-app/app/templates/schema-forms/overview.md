@@ -9,6 +9,13 @@ labels and the validation.
 pnpm add @ember-formwright/json-schema
 ```
 
+Or copy the source into your app, so that you can change it
+([Copy the source](../getting-started/copy.md)):
+
+```sh
+npx ember-formwright add schema-form
+```
+
 <Example @name="schema-form" @title="A form from a JSON Schema" />
 
 ## What the schema gives

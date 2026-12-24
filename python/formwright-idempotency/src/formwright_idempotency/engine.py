@@ -347,6 +347,7 @@ class IdempotencyEngine(_Rules):
     :param on_event: Gets each :class:`IdempotencyEvent`. The default is :func:`log_event`.
     """
 
+    # skillsaw-exempt CQ-PARAM: Public API. A change of the parameters breaks the callers.
     def __init__(
         self,
         store: IdempotencyStore,
@@ -422,6 +423,7 @@ class AsyncIdempotencyEngine(_Rules):
     :class:`AsyncIdempotencyStore`.
     """
 
+    # skillsaw-exempt CQ-PARAM: Public API. A change of the parameters breaks the callers.
     def __init__(
         self,
         store: AsyncIdempotencyStore,

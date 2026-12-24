@@ -1,0 +1,25 @@
+{
+  "command": "ember-formwright",
+  "config": "formwright.json",
+  "path": "app/formwright",
+  "noun": "component",
+  "sources": [
+    { "package": "packages/ember", "as": "", "include": ["components/*.gts", "controls/*.gts"] },
+    { "package": "packages/layouts", "items": { "layouts": "index.gts" } },
+    { "package": "packages/power-select", "items": { "power-select": "index.gts" } },
+    { "package": "packages/power-calendar", "items": { "power-calendar": "index.gts" } },
+    { "package": "packages/maskito", "items": { "maskito": "index.gts", "phone": "phone.gts" } },
+    { "package": "packages/tiptap", "items": { "tiptap": "index.gts" } },
+    { "package": "packages/file-upload", "items": { "file-upload": "index.gts" } },
+    {
+      "package": "packages/json-schema",
+      "items": { "schema-form": "schema-form.gts", "schema-fields": "schema-fields.gts" }
+    }
+  ],
+  "notes": [
+    {
+      "unless": "@ember-formwright/ember",
+      "text": "The copies use the CSS classes of Formwright. Install @ember-formwright/ember and import its theme.css (https://ember-workbench.dev/formwright/guide/going-further/theming.md)."
+    }
+  ]
+}

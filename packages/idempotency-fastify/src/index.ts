@@ -140,29 +140,9 @@ const plugin: FastifyPluginAsync<FastifyIdempotencyOptions> = async (fastify, op
       )
     const limit = engine.maxResponseBytes
     if (payload instanceof Response) {
-      // Fastify sends the status and the headers of the Response.
-      const done = save(payload.status, overlay(headersOf(reply.getHeaders()), payload.headers))
-      if (payload.body === null) {
-        await done(new Uint8Array(0))
-        return payload
-      }
-      const body = capture(Readable.fromWeb(payload.body as never), limit, done)
-      return new Response(Readable.toWeb(body) as ReadableStream, {
-        status: payload.status,
-        statusText: payload.statusText,
-        headers: payload.headers,
-      })
+      return captureResponse(payload, headersOf(reply.getHeaders()), limit, save)
     }
-    const done = save(reply.statusCode, headersOf(reply.getHeaders()))
-    if (payload instanceof ReadableStream)
-      return capture(Readable.fromWeb(payload as never), limit, done)
-    if (is.nodeStream(payload)) return capture(payload as Readable, limit, done)
-    if (payload === null || payload === undefined) await done(new Uint8Array(0))
-    else if (is.string(payload)) await done(Buffer.from(payload))
-    else if (payload instanceof Uint8Array) await done(payload)
-    // Fastify serializes each other payload before onSend, so this does not occur.
-    else await done(null)
-    return payload
+    return capturePayload(payload, limit, save(reply.statusCode, headersOf(reply.getHeaders())))
   })
 }
 
@@ -179,6 +159,46 @@ export const idempotency: FastifyPluginAsync<FastifyIdempotencyOptions> = Object
     fastify: '4.x || 5.x',
   },
 })
+
+/** The function that saves the bytes of a response, or releases the key with `null`. */
+type Done = (bytes: Uint8Array | null) => Promise<unknown>
+
+/** Saves a `Response` of the handler. Fastify sends its status and its headers. */
+async function captureResponse(
+  response: Response,
+  replyHeaders: Headers,
+  limit: number,
+  save: (status: number, headers: Headers) => Done,
+): Promise<Response> {
+  const done = save(response.status, overlay(replyHeaders, response.headers))
+  if (response.body === null) {
+    await done(new Uint8Array(0))
+    return response
+  }
+  const body = capture(Readable.fromWeb(response.body as never), limit, done)
+  return new Response(Readable.toWeb(body) as ReadableStream, {
+    status: response.status,
+    statusText: response.statusText,
+    headers: response.headers,
+  })
+}
+
+/** Saves any other payload: a stream as it goes out, else the bytes of the payload. */
+async function capturePayload(payload: unknown, limit: number, done: Done): Promise<unknown> {
+  if (payload instanceof ReadableStream)
+    return capture(Readable.fromWeb(payload as never), limit, done)
+  if (is.nodeStream(payload)) return capture(payload as Readable, limit, done)
+  await done(bytesOf(payload))
+  return payload
+}
+
+/** The bytes of a payload that is not a stream, or `null` for a payload of a type that is not known. */
+function bytesOf(payload: unknown): Uint8Array | null {
+  if (payload === null || payload === undefined) return new Uint8Array(0)
+  if (is.string(payload)) return Buffer.from(payload)
+  // Fastify serializes each other payload before onSend, so `null` does not occur.
+  return payload instanceof Uint8Array ? payload : null
+}
 
 /** The hooks of a route option, as a list. */
 function list<T>(hooks: T | T[] | undefined): T[] {
@@ -253,11 +273,7 @@ async function readStream(
  * waits for `done` with the bytes, so the record is complete before the response ends. An
  * error of `source` calls `done` with `null`.
  */
-function capture(
-  source: Readable,
-  limit: number,
-  done: (bytes: Uint8Array | null) => Promise<unknown>,
-): Readable {
+function capture(source: Readable, limit: number, done: Done): Readable {
   const chunks: Buffer[] = []
   let size = 0
   const pass = new Transform({

@@ -8,6 +8,13 @@ calculates dates with the browser's `Date` and `Intl`, so there is no date libra
 npm install @ember-formwright/power-calendar ember-power-calendar ember-basic-dropdown ember-concurrency
 ```
 
+Or copy the source into your app, so that you can change it
+([Copy the source](../getting-started/copy.md)):
+
+```bash
+npx ember-formwright add power-calendar
+```
+
 ```ts
 // app/app.ts
 import { registerPowerCalendarControls } from '@ember-formwright/power-calendar'

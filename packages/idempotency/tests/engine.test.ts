@@ -46,6 +46,45 @@ describe('IdempotencyEngine for an adapter', () => {
     assert.deepEqual(await engine.begin(request()), { action: 'pass' })
   })
 
+  test('required as a list or a function applies to the matching routes only', async () => {
+    const onEvent = () => undefined
+    const list = new IdempotencyEngine({ store: new MemoryStore(), required: ['/orders'], onEvent })
+    const fn = new IdempotencyEngine({
+      store: new MemoryStore(),
+      required: (path, method) => path === '/orders' && method === 'POST',
+      onEvent,
+    })
+    for (const engine of [list, fn]) {
+      const refused = await engine.begin(request())
+      assert.equal(refused.action === 'respond' && refused.response.status, 400)
+      const other = request({ path: '/other', target: '/other' })
+      assert.deepEqual(await engine.begin(other), { action: 'pass' })
+    }
+  })
+
+  test('refuses an invalid key, and passes a method that it does not protect', async () => {
+    const engine = new IdempotencyEngine({ store: new MemoryStore(), onEvent: () => undefined })
+    const invalid = await engine.begin(request({ key: 'short' }))
+    assert.equal(invalid.action === 'respond' && invalid.response.status, 400)
+    const get = await engine.begin(request({ method: 'get', key: 'short' }))
+    assert.deepEqual(get, { action: 'pass' })
+  })
+
+  test('passes a body over the limit, from its length or from its bytes', async () => {
+    const events: string[] = []
+    const engine = new IdempotencyEngine({
+      store: new MemoryStore(),
+      maxBodyBytes: 4,
+      onEvent: event => events.push(event.type),
+    })
+    const key = '"8e03978e-40d5-43e8-bc93-6894a57f9324"'
+    const byLength = request({ key, contentLength: 5, body: () => assert.fail('no read') })
+    assert.deepEqual(await engine.begin(byLength), { action: 'pass' })
+    const byBytes = request({ key, body: () => new Uint8Array(5) })
+    assert.deepEqual(await engine.begin(byBytes), { action: 'pass' })
+    assert.deepEqual(events, ['too-large', 'too-large'])
+  })
+
   test('required on the request does not turn the option off', async () => {
     const engine = new IdempotencyEngine({
       store: new MemoryStore(),

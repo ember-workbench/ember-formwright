@@ -44,6 +44,8 @@ import { Form } from '@ember-formwright/ember'
   middleware for Next.js, Express, Koa, Fastify and NestJS
 - `@ember-formwright/idempotency-conformance`: the HTTP test suite that each idempotency
   middleware passes
+- `ember-formwright`: a CLI that copies the source of the components into your app, as
+  shadcn/ui does (`npx ember-formwright add form`). `add` again updates the copies
 
 The same middleware is also ready for Ruby (Rails, Rack), Python (Django, FastAPI, Flask), PHP
 (Laravel, Symfony), Java (Spring Boot), C# (ASP.NET Core) and Go (net/http, Gin, Echo).
@@ -59,11 +61,13 @@ The same middleware is also ready for Ruby (Rails, Rack), Python (Django, FastAP
   the server setup in each language
 - [Schema forms](https://ember-workbench.dev/formwright/guide/schema-forms/overview.md): a form
   from a JSON Schema
+- [Copy the source](https://ember-workbench.dev/formwright/guide/getting-started/copy.md): the
+  CLI that copies the components into your app
 - [API reference](https://ember-workbench.dev/formwright/api/): every export of every package,
   from the latest release
 - [llms-full.txt](https://ember-workbench.dev/formwright/api/llms-full.txt): this file followed
   by the whole API reference as Markdown
 - [api.json](https://ember-workbench.dev/formwright/api/api.json): the API reference as
   TypeDoc's JSON model, for tools
-- [README](https://github.com/joegaudet/ember-formwright#readme): install and usage
-- [Migrating from ember-foxy-forms](https://github.com/joegaudet/ember-formwright/blob/main/MIGRATION.md)
+- [README](https://github.com/ember-workbench/ember-formwright#readme): install and usage
+- [Migrating from ember-foxy-forms](https://github.com/ember-workbench/ember-formwright/blob/main/MIGRATION.md)

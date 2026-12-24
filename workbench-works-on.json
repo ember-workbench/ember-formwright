@@ -1,0 +1,345 @@
+{
+  "tool": "ember-formwright",
+  "name": "Formwright",
+  "repo": "https://github.com/ember-workbench/ember-formwright",
+  "branch": "main",
+  "accent": [
+    "#4f46e5",
+    "#a5b4fc"
+  ],
+  "shelves": [
+    {
+      "label": "TypeScript middlewares",
+      "entries": [
+        {
+          "host": "express",
+          "package": "@ember-formwright/idempotency-express",
+          "registry": "npm",
+          "version": "4.4.0",
+          "path": "packages/idempotency-express",
+          "install": "npm install @ember-formwright/idempotency-express",
+          "note": "Runs each POST and PATCH of an Express app one time, and gives a retry the saved response.",
+          "guide": "guide/going-further/idempotency-servers.md#express",
+          "snippet": {
+            "language": "typescript",
+            "code": "import express from 'express'\nimport { MemoryStore, idempotency } from '@ember-formwright/idempotency-express'\n\nconst app = express()\napp.use(passport.session())\napp.use(idempotency({ store: new MemoryStore(), required: ['/payments'] }))\napp.use(express.json())"
+          }
+        },
+        {
+          "host": "fastify",
+          "package": "@ember-formwright/idempotency-fastify",
+          "registry": "npm",
+          "version": "4.4.0",
+          "path": "packages/idempotency-fastify",
+          "install": "npm install @ember-formwright/idempotency-fastify",
+          "note": "A Fastify plugin adds its hooks to each route that comes after it.",
+          "guide": "guide/going-further/idempotency-servers.md#fastify",
+          "snippet": {
+            "language": "typescript",
+            "code": "import Fastify from 'fastify'\nimport { MemoryStore, idempotency } from '@ember-formwright/idempotency-fastify'\n\nconst app = Fastify({ logger: true })\nawait app.register(idempotency, { store: new MemoryStore(), required: ['/payments'] })"
+          }
+        },
+        {
+          "host": "koa",
+          "package": "@ember-formwright/idempotency-koa",
+          "registry": "npm",
+          "version": "4.4.0",
+          "path": "packages/idempotency-koa",
+          "install": "npm install @ember-formwright/idempotency-koa",
+          "note": "Runs each POST and PATCH of a Koa app one time, and gives a retry the saved response.",
+          "guide": "guide/going-further/idempotency-servers.md#express",
+          "snippet": {
+            "language": "typescript",
+            "code": "import Koa from 'koa'\nimport { bodyParser } from '@koa/bodyparser'\nimport { MemoryStore, idempotency } from '@ember-formwright/idempotency-koa'\n\nconst app = new Koa()\napp.use(passport.session())\napp.use(idempotency({ store: new MemoryStore(), required: ['/payments'] }))\napp.use(bodyParser())\napp.use(router.routes())"
+          }
+        },
+        {
+          "host": "nestjs",
+          "package": "@ember-formwright/idempotency-nest",
+          "registry": "npm",
+          "version": "4.4.0",
+          "path": "packages/idempotency-nest",
+          "install": "npm install @ember-formwright/idempotency-nest",
+          "note": "Adds an interceptor to each route of a NestJS app, and @Idempotent() requires a key on a route.",
+          "guide": "guide/going-further/idempotency-servers.md#nest-js",
+          "snippet": {
+            "language": "typescript",
+            "code": "import { Module } from '@nestjs/common'\nimport { NestFactory } from '@nestjs/core'\nimport { IdempotencyModule, MemoryStore } from '@ember-formwright/idempotency-nest'\n\n@Module({\n  imports: [IdempotencyModule.forRoot({ store: new MemoryStore() })],\n  controllers: [OrdersController],\n})\nclass AppModule {}\n\nconst app = await NestFactory.create(AppModule, { rawBody: true })"
+          }
+        },
+        {
+          "host": "nextjs",
+          "package": "@ember-formwright/idempotency-next",
+          "registry": "npm",
+          "version": "4.4.0",
+          "path": "packages/idempotency-next",
+          "install": "npm install @ember-formwright/idempotency-next",
+          "note": "Wraps each route handler of a Next.js app, with the Fetch API only.",
+          "guide": "guide/going-further/idempotency-servers.md#next-js",
+          "snippet": {
+            "language": "typescript",
+            "code": "// lib/idempotent.ts\nimport { MemoryStore, createIdempotency } from '@ember-formwright/idempotency-next'\n\nexport const idempotent = createIdempotency({ store: new MemoryStore() })\n\n// app/orders/route.ts\nimport { idempotent } from '@/lib/idempotent'\n\nexport const POST = idempotent(async (request: Request) => {\n  const order = await createOrder(await request.json())\n  return Response.json(order, { status: 201 })\n})"
+          }
+        },
+        {
+          "host": "hono",
+          "package": "@ember-formwright/idempotency",
+          "registry": "npm",
+          "version": "4.4.0",
+          "path": "packages/idempotency",
+          "install": "npm install @ember-formwright/idempotency",
+          "note": "Gives the middleware for Hono, and the Redis and SQL stores of each TypeScript package.",
+          "guide": "guide/going-further/idempotency-servers.md#hono",
+          "snippet": {
+            "language": "typescript",
+            "code": "import { Hono } from 'hono'\nimport { MemoryStore, idempotency } from '@ember-formwright/idempotency'\n\nconst app = new Hono()\napp.use('*', idempotency({ store: new MemoryStore(), required: ['/payments'] }))"
+          }
+        },
+        {
+          "host": "edge",
+          "package": "@ember-formwright/idempotency",
+          "registry": "npm",
+          "version": "4.4.0",
+          "path": "packages/idempotency",
+          "install": "npm install @ember-formwright/idempotency",
+          "note": "Wraps the fetch handler of an app on Cloudflare Workers, Bun or Deno.",
+          "guide": "guide/going-further/idempotency-servers.md#bun-deno-and-cloudflare-workers",
+          "snippet": {
+            "language": "typescript",
+            "code": "import { MemoryStore, withIdempotency } from '@ember-formwright/idempotency'\n\nexport default {\n  fetch: withIdempotency(app.fetch, { store: new MemoryStore(), required: ['/payments'] }),\n}"
+          }
+        }
+      ]
+    },
+    {
+      "label": "Middlewares in other languages",
+      "entries": [
+        {
+          "host": "rails",
+          "package": "formwright-idempotency",
+          "registry": "rubygems",
+          "version": "0.1.0",
+          "path": "ruby/formwright-idempotency",
+          "install": "bundle add formwright-idempotency",
+          "note": "A Railtie adds the Rack middleware to a Rails app when you set a store.",
+          "guide": "guide/going-further/idempotency-servers.md#rails",
+          "snippet": {
+            "language": "ruby",
+            "code": "# config/application.rb\nconfig.idempotency.store = Formwright::Idempotency::MemoryStore.new\nconfig.idempotency.required = [\"/payments\"]\n\nclass PaymentsController < ApplicationController\n  idempotent only: :create\nend"
+          }
+        },
+        {
+          "host": "django",
+          "package": "formwright-idempotency",
+          "registry": "pypi",
+          "version": "0.1.0",
+          "path": "python/formwright-idempotency",
+          "install": "pip install \"formwright-idempotency[django,redis]\"",
+          "note": "Adds a middleware to a Django app, with the signed-in user as the default scope.",
+          "guide": "guide/going-further/idempotency-servers.md#django",
+          "snippet": {
+            "language": "python",
+            "code": "MIDDLEWARE = [\n    # ...\n    \"django.contrib.auth.middleware.AuthenticationMiddleware\",\n    \"formwright_idempotency.django.IdempotencyMiddleware\",\n]\n\nFORMWRIGHT_IDEMPOTENCY = {\n    \"STORE\": \"formwright_idempotency.stores.RedisStore\",\n    \"STORE_OPTIONS\": {\"url\": \"redis://127.0.0.1:6379/0\"},\n    \"REQUIRED\": [\"/payments\"],\n}"
+          }
+        },
+        {
+          "host": "fastapi",
+          "package": "formwright-idempotency",
+          "registry": "pypi",
+          "version": "0.1.0",
+          "path": "python/formwright-idempotency",
+          "install": "pip install formwright-idempotency",
+          "note": "Adds an ASGI middleware with an async store to a FastAPI or Starlette app.",
+          "guide": "guide/going-further/idempotency-servers.md#fast-api-and-starlette",
+          "snippet": {
+            "language": "python",
+            "code": "from fastapi import FastAPI\n\nfrom formwright_idempotency.asgi import IdempotencyMiddleware\nfrom formwright_idempotency.stores import AsyncMemoryStore\n\napp = FastAPI()\napp.add_middleware(IdempotencyMiddleware, store=AsyncMemoryStore(), required=[\"/payments\"])"
+          }
+        },
+        {
+          "host": "flask",
+          "package": "formwright-idempotency",
+          "registry": "pypi",
+          "version": "0.1.0",
+          "path": "python/formwright-idempotency",
+          "install": "pip install formwright-idempotency",
+          "note": "Adds a Flask extension with a blocking store, and @idempotent refuses a request with no key.",
+          "guide": "guide/going-further/idempotency-servers.md#flask",
+          "snippet": {
+            "language": "python",
+            "code": "from flask import Flask\n\nfrom formwright_idempotency.flask import Idempotency, idempotent\nfrom formwright_idempotency.stores import MemoryStore\n\napp = Flask(__name__)\nIdempotency(app, store=MemoryStore())\n\n\n@app.post(\"/payments\")\n@idempotent\ndef pay(): ..."
+          }
+        },
+        {
+          "host": "laravel",
+          "package": "formwright/idempotency-laravel",
+          "registry": "packagist",
+          "version": null,
+          "path": "php/formwright-idempotency-laravel",
+          "install": "composer require formwright/idempotency-laravel",
+          "note": "Adds the route middleware idempotent to a Laravel app, with a config file and a migration.",
+          "guide": "guide/going-further/idempotency-servers.md#laravel",
+          "snippet": {
+            "language": "php",
+            "code": "use Illuminate\\Support\\Facades\\Route;\n\nRoute::post('/orders', StoreOrder::class)->middleware('idempotent');\nRoute::post('/payments', StorePayment::class)->middleware('idempotent:required');"
+          }
+        },
+        {
+          "host": "symfony",
+          "package": "formwright/idempotency-symfony",
+          "registry": "packagist",
+          "version": null,
+          "path": "php/formwright-idempotency-symfony",
+          "install": "composer require formwright/idempotency-symfony",
+          "note": "Adds a bundle with an event listener to a Symfony app, so the controllers do not change.",
+          "guide": "guide/going-further/idempotency-servers.md#symfony",
+          "snippet": {
+            "language": "php",
+            "code": "// config/bundles.php\nreturn [\n    // ...\n    Formwright\\Idempotency\\Symfony\\FormwrightIdempotencyBundle::class => ['all' => true],\n];"
+          }
+        },
+        {
+          "host": "spring",
+          "package": "com.joegaudet.formwright:formwright-idempotency-spring-boot-starter",
+          "registry": "maven",
+          "version": null,
+          "path": "java/formwright-idempotency-spring-boot-starter",
+          "install": "implementation(\"com.joegaudet.formwright:formwright-idempotency-spring-boot-starter:0.1.0\")",
+          "shell": false,
+          "note": "The starter adds two servlet filters and the @Idempotent annotation to a Spring MVC app.",
+          "guide": "guide/going-further/idempotency-servers.md#java",
+          "snippet": {
+            "language": "java",
+            "code": "@RestController\nclass PaymentsController {\n\n  @PostMapping(\"/payments\")\n  @Idempotent\n  Payment pay(@RequestBody PaymentRequest request) {\n    return payments.charge(request);\n  }\n}"
+          }
+        },
+        {
+          "host": "aspnet",
+          "package": "Formwright.Idempotency",
+          "registry": "nuget",
+          "version": null,
+          "path": "dotnet/src/Formwright.Idempotency",
+          "install": "dotnet add package Formwright.Idempotency",
+          "note": "Adds the middleware UseIdempotency and the [Idempotent] attribute to an ASP.NET Core app.",
+          "guide": "guide/going-further/idempotency-servers.md#c",
+          "snippet": {
+            "language": "csharp",
+            "code": "using Formwright.Idempotency;\n\nvar builder = WebApplication.CreateBuilder(args);\nbuilder.Services.AddSingleton<IIdempotencyStore>(new MemoryStore());\nbuilder.Services.AddIdempotency(options => options.Required = new[] { \"/payments\" });\n\nvar app = builder.Build();\napp.UseIdempotency();\napp.MapPost(\"/orders\", (Order order) => Results.Created($\"/orders/{order.Id}\", order));\napp.Run();"
+          }
+        },
+        {
+          "host": "go",
+          "package": "github.com/ember-workbench/ember-formwright/go/idempotency",
+          "registry": "go",
+          "version": null,
+          "path": "go/idempotency",
+          "install": "go get github.com/ember-workbench/ember-formwright/go/idempotency",
+          "note": "Gives a net/http middleware, and the sub-packages gin and echo for Gin and Echo.",
+          "guide": "guide/going-further/idempotency-servers.md#go",
+          "snippet": {
+            "language": "go",
+            "code": "import \"github.com/ember-workbench/ember-formwright/go/idempotency\"\n\noptions := idempotency.Options{\n\tStore:    idempotency.NewMemoryStore(),\n\tRequired: idempotency.RequirePaths(\"/payments\"),\n}\napp := recoverer(idempotency.Middleware(options)(handler))\nlog.Fatal(http.ListenAndServe(\":8080\", app))"
+          }
+        }
+      ]
+    },
+    {
+      "label": "Stores",
+      "entries": [
+        {
+          "host": "redis",
+          "package": "@ember-formwright/idempotency",
+          "registry": "npm",
+          "version": "4.4.0",
+          "path": "packages/idempotency",
+          "install": "npm install @ember-formwright/idempotency redis",
+          "note": "The Redis store of each language writes the same records, so apps in different languages can share one Redis.",
+          "guide": "guide/going-further/idempotency-servers.md#share-one-redis-between-languages",
+          "snippet": {
+            "language": "typescript",
+            "code": "import { createClient } from 'redis'\nimport { RedisStore, idempotency } from '@ember-formwright/idempotency'\n\nconst redis = await createClient({ url: process.env.REDIS_URL }).connect()\napp.use(idempotency({ store: new RedisStore(redis) }))"
+          }
+        },
+        {
+          "host": "postgres",
+          "package": "@ember-formwright/idempotency",
+          "registry": "npm",
+          "version": "4.4.0",
+          "path": "packages/idempotency",
+          "install": "npm install @ember-formwright/idempotency pg",
+          "note": "SqlStore keeps the records in a PostgreSQL table, which the Go, Ruby and C# stores also use.",
+          "guide": "guide/going-further/idempotency-servers.md#stores-in-type-script",
+          "snippet": {
+            "language": "typescript",
+            "code": "import pg from 'pg'\nimport { SqlStore, idempotency } from '@ember-formwright/idempotency'\n\nconst store = new SqlStore(new pg.Pool({ connectionString: process.env.DATABASE_URL }))\nawait store.createTable()\napp.use(idempotency({ store }))"
+          }
+        },
+        {
+          "host": "mysql",
+          "package": "@ember-formwright/idempotency",
+          "registry": "npm",
+          "version": "4.4.0",
+          "path": "packages/idempotency",
+          "install": "npm install @ember-formwright/idempotency mysql2",
+          "note": "SqlStore keeps the records in a MySQL table, with a mysql2 pool.",
+          "guide": "guide/going-further/idempotency-servers.md#stores-in-type-script",
+          "snippet": {
+            "language": "typescript",
+            "code": "import mysql from 'mysql2/promise'\nimport { SqlStore } from '@ember-formwright/idempotency'\n\nconst store = new SqlStore(mysql.createPool(process.env.DATABASE_URL))"
+          }
+        },
+        {
+          "host": "activerecord",
+          "package": "formwright-idempotency",
+          "registry": "rubygems",
+          "version": "0.1.0",
+          "path": "ruby/formwright-idempotency",
+          "install": "bundle add formwright-idempotency",
+          "note": "ActiveRecordStore keeps the records in a table, and the generator formwright:idempotency:install writes its migration.",
+          "guide": "guide/going-further/idempotency-servers.md#stores-in-ruby",
+          "snippet": {
+            "language": "ruby",
+            "code": "config.idempotency.store = Formwright::Idempotency::ActiveRecordStore.new"
+          }
+        },
+        {
+          "host": "sqlalchemy",
+          "package": "formwright-idempotency",
+          "registry": "pypi",
+          "version": "0.1.0",
+          "path": "python/formwright-idempotency",
+          "install": "pip install \"formwright-idempotency[sqlalchemy]\"",
+          "note": "SQLAlchemyStore and AsyncSQLAlchemyStore keep the records in a table, through SQLAlchemy Core.",
+          "guide": "guide/going-further/idempotency-servers.md#stores-in-python",
+          "snippet": {
+            "language": "python",
+            "code": "from sqlalchemy import create_engine\n\nfrom formwright_idempotency.stores import SQLAlchemyStore\n\nstore = SQLAlchemyStore(create_engine(\"postgresql+psycopg://app@db/app\"))\nstore.create_table()"
+          }
+        },
+        {
+          "host": "efcore",
+          "package": "Formwright.Idempotency.EntityFrameworkCore",
+          "registry": "nuget",
+          "version": null,
+          "path": "dotnet/src/Formwright.Idempotency.EntityFrameworkCore",
+          "install": "dotnet add package Formwright.Idempotency.EntityFrameworkCore",
+          "note": "Keeps the records in a table of your SQL database, through EF Core, with a migration.",
+          "guide": "guide/going-further/idempotency-servers.md#c",
+          "snippet": {
+            "language": "csharp",
+            "code": "using Formwright.Idempotency.EntityFrameworkCore;\n\nvar connection = builder.Configuration.GetConnectionString(\"Idempotency\");\nbuilder.Services.AddPooledDbContextFactory<IdempotencyDbContext>(options => options.UseNpgsql(connection));\nbuilder.Services.AddEntityFrameworkIdempotencyStore<IdempotencyDbContext>();"
+          }
+        }
+      ]
+    }
+  ],
+  "targets": [
+    {
+      "type": "html",
+      "root": "docs/site",
+      "pages": [
+        "index.html"
+      ]
+    }
+  ]
+}

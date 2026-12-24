@@ -3,6 +3,7 @@
   "name": "Formwright",
   "entryPointStrategy": "packages",
   "entryPoints": ["packages/*"],
+  "exclude": ["packages/cli"],
   "packageOptions": {
     "entryPoints": ["src/index.ts"],
     "validation": {
@@ -34,7 +35,7 @@
   "navigationLinks": {
     "Home": "https://ember-workbench.dev/formwright/",
     "Guide": "https://ember-workbench.dev/formwright/guide/",
-    "GitHub": "https://github.com/joegaudet/ember-formwright"
+    "GitHub": "https://github.com/ember-workbench/ember-formwright"
   },
   "excludeInternal": true,
   "excludePrivate": true,

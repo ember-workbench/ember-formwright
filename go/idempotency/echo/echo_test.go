@@ -13,8 +13,8 @@ import (
 	"github.com/labstack/echo/v5"
 	"github.com/labstack/echo/v5/middleware"
 
-	"github.com/joegaudet/ember-formwright/go/idempotency"
-	echoidem "github.com/joegaudet/ember-formwright/go/idempotency/echo"
+	"github.com/ember-workbench/ember-formwright/go/idempotency"
+	echoidem "github.com/ember-workbench/ember-formwright/go/idempotency/echo"
 )
 
 const key = `"8e03978e-40d5-43e8-bc93-6894a57f9324"`

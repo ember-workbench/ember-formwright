@@ -10,6 +10,13 @@ include the phone metadata.
 npm install @ember-formwright/maskito @maskito/core @maskito/kit @maskito/phone libphonenumber-js
 ```
 
+Or copy the source into your app, so that you can change it
+([Copy the source](../getting-started/copy.md)):
+
+```bash
+npx ember-formwright add phone
+```
+
 ```ts
 // app/app.ts
 import { registerPhoneControl } from '@ember-formwright/maskito/phone'

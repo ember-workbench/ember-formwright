@@ -7,6 +7,7 @@ import { GuidePageHarness } from 'docs-app/tests/harnesses/guide-page'
 const PAGES = [
   'getting-started/introduction.md',
   'getting-started/usage.md',
+  'getting-started/copy.md',
   'accessibility/overview.md',
   'accessibility/testing.md',
   'internationalization/translation.md',

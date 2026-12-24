@@ -1,11 +1,16 @@
 import { module, test } from 'qunit'
 import { setupRenderingTest } from 'test-app/tests/helpers'
-import { render, focus, waitUntil } from '@ember/test-helpers'
+import { render, focus, settled, waitUntil } from '@ember/test-helpers'
 import { tracked } from '@glimmer/tracking'
 import { a11yAudit } from 'ember-a11y-testing/test-support'
 import { Form, type ErrorMap } from '@ember-formwright/ember'
 import { FormHarness, field, testElement } from '@ember-formwright/test-support'
-import { registerFileUploadControls, type UploadFn } from '@ember-formwright/file-upload'
+import {
+  accepts,
+  formatSize,
+  registerFileUploadControls,
+  type UploadFn,
+} from '@ember-formwright/file-upload'
 import { FileUploadHarness } from '@ember-formwright/file-upload/test-support'
 import type { UploadFile } from 'ember-file-upload'
 
@@ -19,6 +24,10 @@ interface Stored {
 class Application {
   @tracked resume: File | Stored | null = null
   @tracked attachments: (File | Stored)[] = []
+}
+
+class Toggle {
+  @tracked disabled = false
 }
 
 class ApplicationForm extends FormHarness {
@@ -138,7 +147,7 @@ module('Integration | file-upload', function (hooks) {
     assert.deepEqual(ui.resume.files, ['first.pdf'])
   })
 
-  test('dragging over the zone highlights it', async function () {
+  test('dragging over the zone highlights it', async function (assert) {
     const model = new Application()
     await render(
       <template>
@@ -151,6 +160,7 @@ module('Integration | file-upload', function (hooks) {
     await ui.resume.dragEnter(pdf('x.pdf'))
     await ui.resume.read('isDragging').should.be.true()
     await ui.resume.read('dropText').should.equal('Drop to add')
+    assert.dom('.fw-dropzone-body').doesNotHaveAttribute('data-disabled')
     await ui.resume.dragLeave()
     await ui.resume.read('isDragging').should.be.false()
   })
@@ -230,7 +240,7 @@ module('Integration | file-upload', function (hooks) {
       .hasProperty('value', 40)
     assert
       .dom('[data-test-fw-field="attachments"] [data-test-fw-control]')
-      .hasAttribute('data-uploading')
+      .hasAttribute('data-uploading', '')
       .hasAttribute('aria-busy', 'true')
     await a11yAudit()
 
@@ -247,6 +257,7 @@ module('Integration | file-upload', function (hooks) {
     assert
       .dom('[data-test-fw-field="attachments"] [data-test-fw-control]')
       .doesNotHaveAttribute('data-uploading')
+      .doesNotHaveAttribute('aria-busy')
   })
 
   test('a failed upload stores nothing, and can be retried or dismissed', async function (assert) {
@@ -333,6 +344,7 @@ module('Integration | file-upload', function (hooks) {
       assert.true(form.attachments.isDisabled)
       assert.true(form.attachments.input.disabled)
       assert.deepEqual(form.attachments.files, ['kept.pdf'])
+      assert.dom('.fw-dropzone-body', form.element).hasAttribute('data-disabled', '')
       await form.attachments.read('canRemove').should.be.false()
       await form.attachments.drop(pdf('dropped.pdf'))
       assert.deepEqual(form.attachments.files, ['kept.pdf'], 'a drop is ignored')
@@ -381,5 +393,114 @@ module('Integration | file-upload', function (hooks) {
     assert.strictEqual(opened, 1, 'the drop zone is a label for the input')
     await focus(ui.resume.input)
     await ui.resume.read('isFocused').should.be.true()
+  })
+  test('file: a new choice replaces an upload that still runs, or that failed', async function (assert) {
+    const model = new Application()
+    const { pending, upload } = deferredUploads()
+
+    await render(
+      <template>
+        <Form @model={{model}} as |f|>
+          <f.Field @for="resume" @control="file" @label="Résumé" as |field|>
+            <field.Control @upload={{upload}} />
+          </f.Field>
+        </Form>
+      </template>,
+    )
+
+    await ui.resume.select(pdf('old.pdf'))
+    await ui.resume.select(pdf('new.pdf'))
+    assert.deepEqual(ui.resume.uploading, ['new.pdf'], 'the list shows the last choice only')
+    pending.get('new.pdf')!.resolve({ id: 2, name: 'new.pdf' })
+    await ui.resume.waitForUploads()
+    pending.get('old.pdf')!.resolve({ id: 1, name: 'old.pdf' })
+    await settled()
+    assert.deepEqual(model.resume, { id: 2, name: 'new.pdf' }, 'a late result is dropped')
+
+    await ui.resume.select(pdf('bad.pdf'))
+    pending.get('bad.pdf')!.reject(new Error('Nope'))
+    await ui.resume.waitForUploads()
+    assert.deepEqual(ui.resume.failed, ['bad.pdf'])
+    await ui.resume.select(pdf('good.pdf'))
+    assert.deepEqual(ui.resume.failed, [], 'the failed upload is gone')
+  })
+
+  test('a failed upload with no message says "Upload failed"', async function (assert) {
+    const model = new Application()
+    // ember-file-upload's `file.upload()` rejects with the Response.
+    const errors: unknown[] = [new Response(null, { status: 500 }), new Error(''), '', undefined]
+    const upload: UploadFn = () => Promise.reject(errors.shift())
+
+    await render(
+      <template>
+        <Form @model={{model}} as |f|>
+          <f.Field @for="resume" @control="file" @label="Résumé" as |field|>
+            <field.Control @upload={{upload}} />
+          </f.Field>
+        </Form>
+      </template>,
+    )
+
+    await ui.resume.select(pdf('cv.pdf'))
+    await ui.resume.waitForUploads()
+    await testElement('fw-upload-error').should.readAs('Upload failed')
+    while (errors.length) {
+      await ui.resume.retry('cv.pdf')
+      await ui.resume.waitForUploads()
+      await testElement('fw-upload-error').should.readAs('Upload failed')
+    }
+    errors.push('Too large')
+    await ui.resume.retry('cv.pdf')
+    await ui.resume.waitForUploads()
+    await testElement('fw-upload-error').should.readAs('Too large')
+    assert.strictEqual(model.resume, null)
+  })
+
+  test('disabled: a failed upload has no Retry and no remove button', async function (assert) {
+    const model = new Application()
+    const state = new Toggle()
+    const upload: UploadFn = () => Promise.reject(new Error('Nope'))
+
+    await render(
+      <template>
+        <Form @model={{model}} @disabled={{state.disabled}} as |f|>
+          <f.Field @for="resume" @control="file" @label="Résumé" as |field|>
+            <field.Control @upload={{upload}} />
+          </f.Field>
+        </Form>
+      </template>,
+    )
+
+    await ui.resume.select(pdf('cv.pdf'))
+    await ui.resume.waitForUploads()
+    await ui.resume.read('canRemove').should.be.true()
+    state.disabled = true
+    await settled()
+    assert.deepEqual(ui.resume.failed, ['cv.pdf'], 'the failure still shows')
+    await ui.resume.read('canRemove').should.be.false()
+    await assert.rejects(ui.resume.retry('cv.pdf'), /no failed upload named "cv.pdf"/)
+  })
+
+  test('accepts matches as the file picker does', function (assert) {
+    const file = pdf('CV.PDF')
+    for (const all of [undefined, '', ' ', '*', '*/*', '.png, */*']) {
+      assert.true(accepts(file, all), `${all} takes each file`)
+    }
+    for (const yes of ['.pdf', 'image/*, .PDF', 'application/*', 'application/pdf']) {
+      assert.true(accepts(file, yes), yes)
+    }
+    for (const no of ['.png', 'image/*', 'application/zip', '.png,']) {
+      assert.false(accepts(file, no), no)
+    }
+  })
+
+  test('formatSize picks the unit of the rounded size', function (assert) {
+    assert.strictEqual(formatSize(0, 'en'), '0 bytes')
+    assert.strictEqual(formatSize(999, 'en'), '999 bytes')
+    assert.strictEqual(formatSize(1000, 'en'), '1 kB')
+    assert.strictEqual(formatSize(1540, 'en'), '1.5 kB')
+    assert.strictEqual(formatSize(999_949, 'en'), '999.9 kB')
+    assert.strictEqual(formatSize(999_960, 'en'), '1 MB')
+    assert.strictEqual(formatSize(5e12, 'en'), '5,000 GB')
   })
 })

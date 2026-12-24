@@ -1,8 +1,7 @@
-import { isNumber } from '@sindresorhus/is'
+import { isNonEmptyString, isNumber } from '@sindresorhus/is'
 import Component from '@glimmer/component'
 import type Owner from '@ember/owner'
 import { tracked } from '@glimmer/tracking'
-import { on } from '@ember/modifier'
 import { fn } from '@ember/helper'
 import { service } from '@ember/service'
 import { associateDestroyableChild } from '@ember/destroyable'
@@ -11,7 +10,6 @@ import FileDropzone from 'ember-file-upload/components/file-dropzone'
 import type { Queue, UploadFile } from 'ember-file-upload'
 import type FileQueueService from 'ember-file-upload/services/file-queue'
 import {
-  ButtonIcon,
   buttonIcon,
   registerControl,
   labelOf,
@@ -22,6 +20,7 @@ import {
   type OptionAccessor,
 } from '@ember-formwright/ember'
 import { messages } from './messages.ts'
+import { DropzoneLabel, StoredFile, UploadEntry, Upload, type Item } from './parts.gts'
 
 /** Uploads a file the user chose, and resolves with what the field stores (an id, a URL, ...). */
 export type UploadFn = (file: UploadFile) => Promise<unknown>
@@ -59,27 +58,17 @@ export interface FileUploadControlSignature {
   }
 }
 
-/** A chosen file that is uploading, or whose upload failed. */
-class Upload {
-  @tracked failed = false
-  @tracked error: string | undefined
-  readonly file: UploadFile
-
-  constructor(file: UploadFile) {
-    this.file = file
-  }
-}
-
-interface Item {
-  value: unknown
-  name: string
-  size: string | undefined
-  kind: string
-}
-
 function asArray(value: unknown): unknown[] {
   if (Array.isArray(value)) return value
   return value === null || value === undefined ? [] : [value]
+}
+
+function matchesPattern(name: string, type: string, pattern: string): boolean {
+  if (!pattern) return false
+  if (pattern === '*' || pattern === '*/*') return true
+  if (pattern.startsWith('.')) return name.endsWith(pattern)
+  if (pattern.endsWith('/*')) return type.startsWith(pattern.slice(0, -1))
+  return type === pattern
 }
 
 /** Whether `file` matches an `accept` list, as the browser's file picker would filter it. */
@@ -87,13 +76,7 @@ export function accepts(file: File, accept: string | undefined): boolean {
   if (!accept?.trim()) return true
   const name = file.name.toLowerCase()
   const type = file.type.toLowerCase()
-  return accept.split(',').some(raw => {
-    const pattern = raw.trim().toLowerCase()
-    if (!pattern) return false
-    if (pattern.startsWith('.')) return name.endsWith(pattern)
-    if (pattern.endsWith('/*')) return type.startsWith(pattern.slice(0, -1))
-    return type === pattern
-  })
+  return accept.split(',').some(raw => matchesPattern(name, type, raw.trim().toLowerCase()))
 }
 
 /** "PDF", "PNG", ... from a file name; "FILE" when there is no extension. */
@@ -104,11 +87,14 @@ function kindOf(name: string): string {
 
 const UNITS = ['byte', 'kilobyte', 'megabyte', 'gigabyte'] as const
 
+/** The smallest size that shows as 1000 with one decimal, so it takes the next unit. */
+const NEXT_UNIT = 999.95
+
 /** A file size for people, in decimal units: "512 bytes", "1.5 kB", "2 MB". */
 export function formatSize(bytes: number, locale?: string): string {
   let size = bytes
   let unit = 0
-  while (size >= 1000 && unit < UNITS.length - 1) {
+  while (size >= NEXT_UNIT && unit < UNITS.length - 1) {
     size /= 1000
     unit++
   }
@@ -118,6 +104,13 @@ export function formatSize(bytes: number, locale?: string): string {
     unitDisplay: unit ? 'short' : 'long',
     maximumFractionDigits: unit ? 1 : 0,
   }).format(size)
+}
+
+/** What a failed upload says; `undefined` when the error has no text for people. */
+function errorText(error: unknown): string | undefined {
+  const text = error instanceof Error ? error.message : error
+  // ember-file-upload rejects with a `Response`, which has no message.
+  return isNonEmptyString(text) ? text : undefined
 }
 
 /**
@@ -143,6 +136,10 @@ export class FileUploadControl extends Component<FileUploadControlSignature> {
 
   get multiple(): boolean {
     return false
+  }
+
+  get controlClass(): string {
+    return this.multiple ? 'fw-file-control fw-file-control--multiple' : 'fw-file-control'
   }
 
   get locked(): boolean {
@@ -186,6 +183,21 @@ export class FileUploadControl extends Component<FileUploadControlSignature> {
 
   get isUploading(): boolean {
     return this.uploads.some(upload => !upload.failed)
+  }
+
+  /** `data-uploading`: empty while an upload runs, else not there. */
+  get uploadingAttribute(): '' | undefined {
+    return this.isUploading ? '' : undefined
+  }
+
+  /** `aria-busy`: "true" while an upload runs, else not there. */
+  get ariaBusy(): 'true' | undefined {
+    return this.isUploading ? 'true' : undefined
+  }
+
+  /** `data-disabled` of the drop zone: empty in a disabled or readonly field, else not there. */
+  get disabledAttribute(): '' | undefined {
+    return this.locked ? '' : undefined
   }
 
   /** What the field stores, as list items: name, size and a short type badge. */
@@ -245,8 +257,15 @@ export class FileUploadControl extends Component<FileUploadControlSignature> {
       return
     }
     const fresh = files.map(file => new Upload(file))
+    if (!this.multiple) this.dropUploads()
     this.uploads = [...this.uploads, ...fresh]
     for (const entry of fresh) void this.send(entry, upload)
+  }
+
+  /** A single file field has one upload: a new choice replaces those that run or failed. */
+  private dropUploads(): void {
+    for (const entry of this.uploads) this.queue.remove(entry.file)
+    this.uploads = []
   }
 
   async send(entry: Upload, upload: UploadFn): Promise<void> {
@@ -254,17 +273,14 @@ export class FileUploadControl extends Component<FileUploadControlSignature> {
     entry.error = undefined
     try {
       const result = await upload(entry.file)
-      if (this.isDestroying) return
+      if (this.isDestroying || !this.uploads.includes(entry)) return
       this.uploads = this.uploads.filter(u => u !== entry)
       this.queue.remove(entry.file)
       this.store([result])
     } catch (error) {
       if (this.isDestroying) return
       entry.failed = true
-      entry.error =
-        error instanceof Error
-          ? error.message
-          : String(error ?? translate(this, messages.uploadFailed))
+      entry.error = errorText(error) ?? translate(this, messages.uploadFailed)
     }
   }
 
@@ -280,6 +296,7 @@ export class FileUploadControl extends Component<FileUploadControlSignature> {
   }
 
   retry = (entry: Upload): void => {
+    if (this.locked) return
     if (this.args.upload) void this.send(entry, this.args.upload)
   }
 
@@ -290,11 +307,11 @@ export class FileUploadControl extends Component<FileUploadControlSignature> {
 
   <template>
     <div
-      class="fw-file-control{{if this.multiple ' fw-file-control--multiple'}}"
+      class={{this.controlClass}}
       data-test-fw-control={{@type}}
       data-fw-name={{@name}}
-      data-uploading={{if this.isUploading ""}}
-      aria-busy={{if this.isUploading "true"}}
+      data-uploading={{this.uploadingAttribute}}
+      aria-busy={{this.ariaBusy}}
       ...attributes
     >
       <FileDropzone
@@ -309,7 +326,7 @@ export class FileUploadControl extends Component<FileUploadControlSignature> {
         <div
           class="fw-dropzone-body"
           data-active={{if dropzone.active ""}}
-          data-disabled={{if this.locked ""}}
+          data-disabled={{this.disabledAttribute}}
         >
           <input
             id={{@id}}
@@ -326,35 +343,15 @@ export class FileUploadControl extends Component<FileUploadControlSignature> {
             {{this.queue.selectFile filter=this.filter onFilesSelected=this.onSelect}}
           />
           {{! A second way to open the picker; the input above is named by the field's label. }}
-          <label class="fw-dropzone-label" for={{@id}}>
-            <svg
-              class="fw-dropzone-icon"
-              viewBox="0 0 24 24"
-              width="22"
-              height="22"
-              aria-hidden="true"
-            >
-              <path
-                d="M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.8"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              />
-            </svg>
-            <span class="fw-dropzone-text">
-              {{#if dropzone.active}}
-                <strong>{{this.dropLabel}}</strong>
-              {{else}}
-                <strong class="fw-dropzone-prompt">{{this.prompt}}</strong>
-                {{#if dropzone.supported}}<span> {{this.dropHint}}</span>{{/if}}
-              {{/if}}
-            </span>
-            {{#if @accept}}
-              <span class="fw-dropzone-accept">{{@accept}}</span>
-            {{/if}}
-          </label>
+          <DropzoneLabel
+            @id={{@id}}
+            @active={{dropzone.active}}
+            @supported={{dropzone.supported}}
+            @prompt={{this.prompt}}
+            @dropLabel={{this.dropLabel}}
+            @dropHint={{this.dropHint}}
+            @accept={{@accept}}
+          />
         </div>
       </FileDropzone>
 
@@ -367,58 +364,27 @@ export class FileUploadControl extends Component<FileUploadControlSignature> {
       {{#if this.hasList}}
         <ul class="fw-file-list">
           {{#each this.items as |item|}}
-            <li class="fw-file" data-test-fw-file={{item.name}}>
-              <span class="fw-file-kind" aria-hidden="true">{{item.kind}}</span>
-              <span class="fw-file-name">{{item.name}}</span>
-              {{#if item.size}}<span class="fw-file-size">{{item.size}}</span>{{/if}}
-              {{#unless this.locked}}
-                <button
-                  type="button"
-                  class="fw-file-remove"
-                  aria-label={{this.removeLabel item.name}}
-                  data-test-fw-remove={{item.name}}
-                  {{on "click" (fn this.remove item.value)}}
-                >{{#if this.hasRemoveIcon}}<ButtonIcon
-                      @role="file-remove"
-                    />{{else}}×{{/if}}</button>
-              {{/unless}}
-            </li>
+            <StoredFile
+              @item={{item}}
+              @locked={{this.locked}}
+              @hasRemoveIcon={{this.hasRemoveIcon}}
+              @removeLabel={{this.removeLabel item.name}}
+              @onRemove={{fn this.remove item.value}}
+            />
           {{/each}}
           {{#each this.uploads as |upload|}}
-            <li
-              class="fw-file fw-file--{{if upload.failed 'failed' 'uploading'}}"
-              data-test-fw-file={{upload.file.name}}
-              data-test-fw-upload-state={{if upload.failed "failed" "uploading"}}
-            >
-              <span class="fw-file-kind" aria-hidden="true">{{this.kindOf upload.file.name}}</span>
-              <span class="fw-file-name">{{upload.file.name}}</span>
-              {{#if upload.failed}}
-                <span class="fw-file-error" data-test-fw-upload-error>{{upload.error}}</span>
-                <button
-                  type="button"
-                  class="fw-file-retry"
-                  data-test-fw-retry={{upload.file.name}}
-                  {{on "click" (fn this.retry upload)}}
-                ><ButtonIcon @role="file-retry" />{{this.retryLabel}}</button>
-                <button
-                  type="button"
-                  class="fw-file-remove"
-                  aria-label={{this.removeLabel upload.file.name}}
-                  data-test-fw-remove={{upload.file.name}}
-                  {{on "click" (fn this.dismiss upload)}}
-                >{{#if this.hasRemoveIcon}}<ButtonIcon
-                      @role="file-remove"
-                    />{{else}}×{{/if}}</button>
-              {{else}}
-                <span class="fw-file-size">{{this.sizeOf upload.file}}</span>
-                <progress
-                  class="fw-file-progress"
-                  max="100"
-                  value={{upload.file.progress}}
-                  aria-label={{this.uploadingLabel upload.file.name}}
-                ></progress>
-              {{/if}}
-            </li>
+            <UploadEntry
+              @upload={{upload}}
+              @kind={{this.kindOf upload.file.name}}
+              @size={{this.sizeOf upload.file}}
+              @locked={{this.locked}}
+              @hasRemoveIcon={{this.hasRemoveIcon}}
+              @removeLabel={{this.removeLabel upload.file.name}}
+              @uploadingLabel={{this.uploadingLabel upload.file.name}}
+              @retryLabel={{this.retryLabel}}
+              @onRetry={{fn this.retry upload}}
+              @onDismiss={{fn this.dismiss upload}}
+            />
           {{/each}}
         </ul>
       {{/if}}

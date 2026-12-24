@@ -29,12 +29,18 @@ module Formwright
         equals = parameter.index("=")
         next if equals.nil? || parameter[0, equals].gsub(WHITESPACE, "").downcase != "boundary"
 
-        value = parameter[(equals + 1)..].gsub(WHITESPACE, "")
-        value = value[1...-1] if value.length >= 2 && value.start_with?('"') && value.end_with?('"')
-        return value.empty? ? nil : value
+        return boundary_value(parameter[(equals + 1)..])
       end
       nil
     end
+
+    # The value of a boundary parameter, with no white space and no quotes. An empty value is nil.
+    def boundary_value(raw)
+      value = raw.gsub(WHITESPACE, "")
+      value = value[1...-1] if value.length >= 2 && value.start_with?('"') && value.end_with?('"')
+      value.empty? ? nil : value
+    end
+    private_class_method :boundary_value
 
     # Splits a multipart/form-data body into its parts, without the boundary lines. A browser
     # makes a new boundary for each send, so the fingerprint uses the parts only (FR-3a of the
@@ -56,31 +62,48 @@ module Formwright
     # @return [Array<Array(Integer, Integer)>, nil] the start and the length of each part, or nil
     def multipart_ranges(body, boundary)
       delimiter = "--#{boundary}".b
-      following = CRLF + delimiter
-      if body.start_with?(delimiter)
-        position = 0
-      else
-        found = body.index(following)
-        return nil if found.nil?
+      position = first_position(body, delimiter)
+      return nil if position.nil?
 
-        position = found + 2
-      end
+      collect_ranges(body, delimiter, position)
+    end
+
+    # The position of the first delimiter line: 0, or the byte after the line feed that goes
+    # before the first delimiter. nil when the body has no delimiter.
+    def first_position(body, delimiter)
+      return 0 if body.start_with?(delimiter)
+
+      found = body.index(CRLF + delimiter)
+      found && found + 2
+    end
+    private_class_method :first_position
+
+    def collect_ranges(body, delimiter, position)
       ranges = []
       loop do
         position += delimiter.bytesize
         return ranges if body.getbyte(position) == DASH && body.getbyte(position + 1) == DASH
 
-        line_end = body.index(CRLF, position)
-        return nil if line_end.nil?
+        range = next_range(body, delimiter, position)
+        return unless range
 
-        start = line_end + 2
-        finish = body.index(following, start)
-        return nil if finish.nil?
-
-        ranges << [start, finish - start]
-        position = finish + 2
+        ranges << range
+        position = range[0] + range[1] + 2
       end
     end
+    private_class_method :collect_ranges
+
+    # The start and the length of the part after the delimiter at +position+, or nil when the
+    # body has no closing delimiter.
+    def next_range(body, delimiter, position)
+      line_end = body.index(CRLF, position)
+      return unless line_end
+
+      start = line_end + 2
+      finish = body.index(CRLF + delimiter, start)
+      finish && [start, finish - start]
+    end
+    private_class_method :next_range
 
     # The fingerprint of a request: the hex SHA-256 of the method, the target and the body,
     # with a line feed after the method and after the target. For multipart/form-data, the body
@@ -92,20 +115,27 @@ module Formwright
     # @param body [String] the raw body bytes
     # @return [String] 64 lower-case hex characters
     def fingerprint(request_method:, target:, body:, content_type: nil)
-      boundary = boundary_of(content_type)
-      if boundary
-        bytes = body.encoding == Encoding::BINARY ? body : body.b
-        ranges = multipart_ranges(bytes, boundary)
-      end
-      if ranges
-        body = +"multipart/form-data\n"
-        ranges.each { |start, length| body << part_digest(bytes, start, length) << "\n" }
-      end
+      body = multipart_summary(body, content_type) || body
       digest = OpenSSL::Digest.new("SHA256")
       # The digest reads the bytes of each string, whatever its encoding, so the body is not copied.
       digest << request_method.to_s.upcase << "\n" << target.to_s << "\n" << body
       digest.hexdigest
     end
+
+    # The text that stands for a multipart/form-data body in the fingerprint, or nil for another
+    # body.
+    def multipart_summary(body, content_type)
+      boundary = boundary_of(content_type)
+      return nil unless boundary
+
+      bytes = body.encoding == Encoding::BINARY ? body : body.b
+      ranges = multipart_ranges(bytes, boundary)
+      return nil unless ranges
+
+      parts = ranges.map { |start, length| "#{part_digest(bytes, start, length)}\n" }
+      "multipart/form-data\n#{parts.join}"
+    end
+    private_class_method :multipart_summary
 
     # The hex SHA-256 of a range of the body. A big range goes through one buffer, because
     # String#byteslice copies a range in the middle of a string.

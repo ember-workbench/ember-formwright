@@ -8,6 +8,13 @@ toolbar and Tiptap's markdown shortcuts.
 npm install @ember-formwright/tiptap @tiptap/core @tiptap/pm @tiptap/starter-kit
 ```
 
+Or copy the source into your app, so that you can change it
+([Copy the source](../getting-started/copy.md)):
+
+```bash
+npx ember-formwright add tiptap
+```
+
 ```ts
 // app/app.ts
 import { registerTiptapControl } from '@ember-formwright/tiptap'

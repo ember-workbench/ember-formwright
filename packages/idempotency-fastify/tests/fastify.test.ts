@@ -226,6 +226,50 @@ describe('idempotency for Fastify', () => {
     assert.equal(a.count, 1)
   })
 
+  test('a Response with no body is saved with its status and headers', async () => {
+    const a = await app({}, () => new Response(null, { status: 204, headers: { 'X-Job': '9' } }))
+    assert.equal((await a.post()).status, 204)
+    const retry = await a.post()
+    assert.equal(retry.status, 204)
+    assert.equal(retry.headers.get('idempotent-replayed'), 'true')
+    assert.equal(await retry.text(), '')
+    assert.equal(a.count, 1)
+  })
+
+  test('a web stream payload is saved as it goes out', async () => {
+    const a = await app({}, (_request, reply) => {
+      reply.code(201).type('text/plain')
+      return reply.send(new Response('web stream').body)
+    })
+    assert.equal(await (await a.post()).text(), 'web stream')
+    const retry = await a.post()
+    assert.equal(retry.headers.get('idempotent-replayed'), 'true')
+    assert.equal(await retry.text(), 'web stream')
+    assert.equal(a.count, 1)
+  })
+
+  test('a Buffer payload is saved as the handler gives it', async () => {
+    const a = await app({}, (_request, reply) => {
+      reply.code(201).type('application/octet-stream')
+      return reply.send(Buffer.from([1, 2, 3]))
+    })
+    assert.deepEqual([...Buffer.from(await (await a.post()).arrayBuffer())], [1, 2, 3])
+    const retry = await a.post()
+    assert.equal(retry.headers.get('idempotent-replayed'), 'true')
+    assert.deepEqual([...Buffer.from(await retry.arrayBuffer())], [1, 2, 3])
+    assert.equal(a.count, 1)
+  })
+
+  test('an empty payload is saved with its status', async () => {
+    const a = await app({}, (_request, reply) => reply.code(202).send())
+    assert.equal((await a.post()).status, 202)
+    const retry = await a.post()
+    assert.equal(retry.status, 202)
+    assert.equal(retry.headers.get('idempotent-replayed'), 'true')
+    assert.equal(await retry.text(), '')
+    assert.equal(a.count, 1)
+  })
+
   test('a hijacked reply saves nothing, so a retry runs the handler again', async () => {
     const a = await app({}, (_request, reply) => {
       reply.hijack()

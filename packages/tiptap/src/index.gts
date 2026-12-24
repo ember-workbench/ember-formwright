@@ -46,12 +46,14 @@ interface Tool {
   can: (editor: Editor) => boolean
 }
 
-const mark = (
-  name: RichTextTool,
-  label: Message,
-  type: string,
-  run: (editor: Editor) => void,
-): Tool => ({
+interface MarkSpec {
+  name: RichTextTool
+  label: Message
+  type: string
+  run: (editor: Editor) => void
+}
+
+const mark = ({ name, label, type, run }: MarkSpec): Tool => ({
   name,
   label,
   toggle: true,
@@ -71,20 +73,44 @@ const heading = (level: 2 | 3): Tool => ({
 })
 
 const TOOLS: Tool[] = [
-  mark('bold', messages.bold, 'bold', e => e.chain().focus().toggleBold().run()),
-  mark('italic', messages.italic, 'italic', e => e.chain().focus().toggleItalic().run()),
-  mark('strike', messages.strike, 'strike', e => e.chain().focus().toggleStrike().run()),
+  mark({
+    name: 'bold',
+    label: messages.bold,
+    type: 'bold',
+    run: e => e.chain().focus().toggleBold().run(),
+  }),
+  mark({
+    name: 'italic',
+    label: messages.italic,
+    type: 'italic',
+    run: e => e.chain().focus().toggleItalic().run(),
+  }),
+  mark({
+    name: 'strike',
+    label: messages.strike,
+    type: 'strike',
+    run: e => e.chain().focus().toggleStrike().run(),
+  }),
   heading(2),
   heading(3),
-  mark('bullet-list', messages.bulletList, 'bulletList', e =>
-    e.chain().focus().toggleBulletList().run(),
-  ),
-  mark('ordered-list', messages.orderedList, 'orderedList', e =>
-    e.chain().focus().toggleOrderedList().run(),
-  ),
-  mark('blockquote', messages.blockquote, 'blockquote', e =>
-    e.chain().focus().toggleBlockquote().run(),
-  ),
+  mark({
+    name: 'bullet-list',
+    label: messages.bulletList,
+    type: 'bulletList',
+    run: e => e.chain().focus().toggleBulletList().run(),
+  }),
+  mark({
+    name: 'ordered-list',
+    label: messages.orderedList,
+    type: 'orderedList',
+    run: e => e.chain().focus().toggleOrderedList().run(),
+  }),
+  mark({
+    name: 'blockquote',
+    label: messages.blockquote,
+    type: 'blockquote',
+    run: e => e.chain().focus().toggleBlockquote().run(),
+  }),
   {
     name: 'undo',
     label: messages.undo,
@@ -273,37 +299,7 @@ export class RichTextControl extends Component<RichTextControlSignature> {
       data-fw-name={{@name}}
       ...attributes
     >
-      {{#if this.groups.length}}
-        <div
-          class="fw-rich-text-toolbar"
-          role="toolbar"
-          aria-label={{this.toolbarLabel}}
-          aria-controls={{@id}}
-        >
-          {{#each this.groups as |group|}}
-            <span class="fw-rich-text-group">
-              {{#each group as |tool|}}
-                <button
-                  type="button"
-                  class="fw-rich-text-tool fw-rich-text-tool--{{tool.name}}"
-                  title={{this.labelFor tool}}
-                  aria-label={{this.labelFor tool}}
-                  aria-pressed={{if
-                    tool.toggle
-                    (if (this.isPressed tool this.revision) "true" "false")
-                  }}
-                  disabled={{this.isDisabled tool this.revision}}
-                  data-test-fw-tool={{tool.name}}
-                  {{on "mousedown" this.keepFocus}}
-                  {{on "click" (fn this.run tool)}}
-                >
-                  <ToolIcon @name={{tool.name}} />
-                </button>
-              {{/each}}
-            </span>
-          {{/each}}
-        </div>
-      {{/if}}
+      <Toolbar @control={{this}} />
       <div
         id={{@id}}
         aria-multiline="true"
@@ -323,6 +319,60 @@ export class RichTextControl extends Component<RichTextControlSignature> {
     </div>
   </template>
 }
+
+/** One toolbar button. */
+const ToolButton: TOC<{ Args: { control: RichTextControl; tool: Tool } }> = <template>
+  <button
+    type="button"
+    class="fw-rich-text-tool fw-rich-text-tool--{{@tool.name}}"
+    title={{@control.labelFor @tool}}
+    aria-label={{@control.labelFor @tool}}
+    aria-pressed={{if
+      @tool.toggle
+      (if (@control.isPressed @tool @control.revision) "true" "false")
+    }}
+    disabled={{@control.isDisabled @tool @control.revision}}
+    data-test-fw-tool={{@tool.name}}
+    {{on "mousedown" @control.keepFocus}}
+    {{on "click" (fn @control.run @tool)}}
+  >
+    <ToolIcon @name={{@tool.name}} />
+  </button>
+</template>
+
+/** The toolbar: the buttons in groups. Empty when no group has a button. */
+const Toolbar: TOC<{ Args: { control: RichTextControl } }> = <template>
+  {{#if @control.groups.length}}
+    <div
+      class="fw-rich-text-toolbar"
+      role="toolbar"
+      aria-label={{@control.toolbarLabel}}
+      aria-controls={{@control.args.id}}
+    >
+      {{#each @control.groups as |group|}}
+        <span class="fw-rich-text-group">
+          {{#each group as |tool|}}
+            <ToolButton @control={{@control}} @tool={{tool}} />
+          {{/each}}
+        </span>
+      {{/each}}
+    </div>
+  {{/if}}
+</template>
+
+/** The glyphs of the buttons that draw a path set with a circle or a line list. */
+const OtherGlyph: TOC<{ Args: { name: RichTextTool } }> = <template>
+  {{#if (eq @name "ordered-list")}}
+    <path d="M2 2.5h1v3M2 5.5h2M2 9.5c0-.6.5-1 1-1s1 .4 1 1c0 .8-2 1.5-2 2.5h2" />
+    <path d="M7 4h7M7 8h7M7 12h7" />
+  {{else if (eq @name "blockquote")}}
+    <path d="M3 3v10M7 5h7M7 8h7M7 11h5" />
+  {{else if (eq @name "undo")}}
+    <path d="M4 6h6.5a3 3 0 0 1 0 6H7" /><path d="M6.5 3.5 4 6l2.5 2.5" />
+  {{else if (eq @name "redo")}}
+    <path d="M12 6H5.5a3 3 0 0 0 0 6H9" /><path d="M9.5 3.5 12 6l-2.5 2.5" />
+  {{/if}}
+</template>
 
 /** Each button's glyph: a letter for marks, a small SVG for the rest. Decorative. */
 const ToolIcon: TOC<{ Args: { name: RichTextTool } }> = <template>
@@ -352,15 +402,8 @@ const ToolIcon: TOC<{ Args: { name: RichTextTool } }> = <template>
         <circle cx="2.5" cy="8" r="1" fill="currentColor" stroke="none" />
         <circle cx="2.5" cy="12" r="1" fill="currentColor" stroke="none" />
         <path d="M6 4h8M6 8h8M6 12h8" />
-      {{else if (eq @name "ordered-list")}}
-        <path d="M2 2.5h1v3M2 5.5h2M2 9.5c0-.6.5-1 1-1s1 .4 1 1c0 .8-2 1.5-2 2.5h2" />
-        <path d="M7 4h7M7 8h7M7 12h7" />
-      {{else if (eq @name "blockquote")}}
-        <path d="M3 3v10M7 5h7M7 8h7M7 11h5" />
-      {{else if (eq @name "undo")}}
-        <path d="M4 6h6.5a3 3 0 0 1 0 6H7" /><path d="M6.5 3.5 4 6l2.5 2.5" />
-      {{else if (eq @name "redo")}}
-        <path d="M12 6H5.5a3 3 0 0 0 0 6H9" /><path d="M9.5 3.5 12 6l-2.5 2.5" />
+      {{else}}
+        <OtherGlyph @name={{@name}} />
       {{/if}}
     </svg>
   {{/if}}

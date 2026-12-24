@@ -13,11 +13,11 @@
   "author": "Joe Gaudet <joe@joegaudet.com>",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/joegaudet/ember-formwright.git",
+    "url": "git+https://github.com/ember-workbench/ember-formwright.git",
     "directory": "packages/layouts"
   },
   "homepage": "https://ember-workbench.dev/formwright/",
-  "bugs": "https://github.com/joegaudet/ember-formwright/issues",
+  "bugs": "https://github.com/ember-workbench/ember-formwright/issues",
   "exports": {
     ".": {
       "types": "./declarations/index.d.ts",

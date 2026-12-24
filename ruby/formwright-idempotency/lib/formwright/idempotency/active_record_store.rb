@@ -15,7 +15,9 @@ module Formwright
     # app servers need the same time.
     class ActiveRecordStore
       ATTEMPTS = 5
-      private_constant :ATTEMPTS
+      # The data of one claim: the key, the fingerprint, the token and the lock time in milliseconds.
+      Attempt = Data.define(:store_key, :fingerprint, :token, :lock)
+      private_constant :ATTEMPTS, :Attempt
 
       # @param model [Class, nil] an ActiveRecord model of the table. The default is
       #   +ActiveRecordStore::Record+, the idempotency_records table on the connection of
@@ -36,22 +38,12 @@ module Formwright
 
       # (see Store)
       def claim(store_key, fingerprint, lock_timeout)
-        token = SecureRandom.hex(16)
-        model.uncached do
-          model.connection_pool.with_connection do |connection|
-            check(connection)
-            ATTEMPTS.times do
-              now = @now.call
-              sql = claim_sql(connection, store_key, fingerprint, token, now + Store.milliseconds(lock_timeout), now)
-              return Claim.claimed(token) if connection.update(sql, "Idempotency claim") == 1
-
-              # The row can go away between the INSERT and the read: then try again.
-              row = model.where(store_key: store_key).pick(:state, :fingerprint, :status, :headers, :body)
-              return claim_of(row) if row
-            end
-          end
+        attempt = Attempt.new(store_key: store_key, fingerprint: fingerprint, token: SecureRandom.hex(16),
+                              lock: Store.milliseconds(lock_timeout))
+        found = model.uncached do
+          model.connection_pool.with_connection { |connection| claim_on(connection, attempt) }
         end
-        raise StoreError, "the claim of #{store_key} found no record after #{ATTEMPTS} tries"
+        found || raise(StoreError, "the claim of #{store_key} found no record after #{ATTEMPTS} tries")
       end
 
       # (see Store)
@@ -95,12 +87,26 @@ module Formwright
         @checked = true
       end
 
-      def claim_sql(connection, store_key, fingerprint, token, expires_at, now)
+      # Tries to claim the key with one connection: a claim, the claim of another request, or nil.
+      def claim_on(connection, attempt)
+        check(connection)
+        ATTEMPTS.times do
+          sql = claim_sql(connection, attempt, @now.call)
+          return Claim.claimed(attempt.token) if connection.update(sql, "Idempotency claim") == 1
+
+          # The row can go away between the INSERT and the read: then try again.
+          row = model.where(store_key: attempt.store_key).pick(:state, :fingerprint, :status, :headers, :body)
+          return claim_of(row) if row
+        end
+        nil
+      end
+
+      def claim_sql(connection, attempt, now)
         table = connection.quote_table_name(model.table_name)
         column = ->(name) { connection.quote_column_name(name) }
         columns = %w[store_key fingerprint state token status headers body expires_at].map(&column).join(", ")
-        values = [store_key, fingerprint, "in-flight", token, nil, "[]", nil, Integer(expires_at)]
-                 .map { |value| connection.quote(value) }.join(", ")
+        values = [attempt.store_key, attempt.fingerprint, "in-flight", attempt.token, nil, "[]", nil,
+                  Integer(now + attempt.lock)].map { |value| connection.quote(value) }.join(", ")
         updates = %w[fingerprint state token status headers body expires_at]
                   .map { |name| "#{column.call(name)} = excluded.#{column.call(name)}" }.join(", ")
         "INSERT INTO #{table} (#{columns}) VALUES (#{values}) ON CONFLICT (#{column.call('store_key')}) " \

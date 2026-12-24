@@ -298,6 +298,35 @@ RSpec.describe Formwright::Idempotency::Middleware do
       expect(events.map(&:type)).to eq(["too-large"])
     end
 
+    it "an input that cannot rewind, over max_body_bytes, still reaches the handler whole" do
+      forward_only = Class.new do
+        def initialize(text)
+          @io = StringIO.new(text)
+        end
+
+        def read(*args)
+          @io.read(*args)
+        end
+      end
+      middleware = described_class.new(handler, store: store, max_body_bytes: 10,
+                                                on_event: ->(event) { events << event })
+      env = Rack::MockRequest.env_for("/orders", method: "POST", "CONTENT_TYPE" => "application/json",
+                                                 "HTTP_IDEMPOTENCY_KEY" => key)
+      env.delete("CONTENT_LENGTH")
+      env["rack.input"] = forward_only.new(order)
+      status, = middleware.call(env)
+      expect([status, calls, events.map(&:type)]).to eq([201, [order], ["too-large"]])
+    end
+
+    it "a request with no rack.input has an empty body" do
+      middleware = described_class.new(->(_env) { [201, {}, ["ok"]] }, store: store,
+                                                                         on_event: ->(event) { events << event })
+      env = Rack::MockRequest.env_for("/orders", method: "POST", "HTTP_IDEMPOTENCY_KEY" => key)
+      env.delete("rack.input")
+      status, = middleware.call(env)
+      expect([status, events.map(&:type)]).to eq([201, %w[claimed saved]])
+    end
+
     it "an input that reads UTF-8 text gives the handler the same bytes as a binary string" do
       utf8_input = Class.new(StringIO) do
         def read(...) = super&.force_encoding(Encoding::UTF_8)
@@ -364,6 +393,27 @@ RSpec.describe Formwright::Idempotency::Middleware do
       expect(post.body).to eq("from a file")
       expect(post.body).to eq("from a file")
       expect(calls.size).to eq(1)
+    ensure
+      file&.close!
+    end
+
+    it "an each-only body over max_response_bytes, by its bytes, is saved with an empty body" do
+      options[:max_response_bytes] = 4
+      allow(respond).to receive(:call) { [201, {}, EachOnly.new(%w[abc def])] }
+      expect(post.body).to eq("abcdef")
+      retry_response = post
+      expect([retry_response.body, replayed(retry_response)]).to eq(["", "true"])
+    end
+
+    it "a file body over max_response_bytes is saved with an empty body" do
+      options[:max_response_bytes] = 4
+      file = Tempfile.new("body")
+      file.write("from a file")
+      file.flush
+      allow(respond).to receive(:call) { [201, {}, FileBody.new(file.path)] }
+      expect(post.body).to eq("from a file")
+      retry_response = post
+      expect([retry_response.body, replayed(retry_response)]).to eq(["", "true"])
     ensure
       file&.close!
     end

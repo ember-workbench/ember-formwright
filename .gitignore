@@ -16,3 +16,6 @@ docs/site/404.html
 docs/api/
 docs/api-md/
 _site/
+
+# Built by packages/cli/lib/build-registry.mjs (the build and prepack scripts of ember-formwright).
+packages/cli/registry/

@@ -10,8 +10,8 @@ import (
 	"log"
 	"net/http"
 
-	"github.com/joegaudet/ember-formwright/go/idempotency"
-	"github.com/joegaudet/ember-formwright/go/idempotency/internal/conformance"
+	"github.com/ember-workbench/ember-formwright/go/idempotency"
+	"github.com/ember-workbench/ember-formwright/go/idempotency/internal/conformance"
 )
 
 func main() {

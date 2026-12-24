@@ -25,6 +25,13 @@ layout.
 npm install @ember-formwright/layouts
 ```
 
+Or copy the source into your app, so that you can change it
+([Copy the source](../getting-started/copy.md)):
+
+```bash
+npx ember-formwright add layouts
+```
+
 ```ts
 // app/app.ts
 import { registerLayouts } from '@ember-formwright/layouts'

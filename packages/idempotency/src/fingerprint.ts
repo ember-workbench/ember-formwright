@@ -12,6 +12,15 @@ export interface FingerprintInput {
   readonly body: Uint8Array
 }
 
+/** The value of a `boundary` parameter, `undefined` when it is empty, `null` for another parameter. */
+function boundaryParameter(parameter: string): string | undefined | null {
+  const equals = parameter.indexOf('=')
+  if (equals < 0 || parameter.slice(0, equals).trim().toLowerCase() !== 'boundary') return null
+  let value = parameter.slice(equals + 1).trim()
+  if (value.length >= 2 && value.startsWith('"') && value.endsWith('"')) value = value.slice(1, -1)
+  return value || undefined
+}
+
 /**
  * The boundary of a `multipart/form-data` content type.
  *
@@ -23,12 +32,8 @@ export function boundaryOf(contentType: string | null | undefined): string | und
   const [type, ...parameters] = contentType.split(';')
   if (type?.trim().toLowerCase() !== 'multipart/form-data') return undefined
   for (const parameter of parameters) {
-    const equals = parameter.indexOf('=')
-    if (equals < 0 || parameter.slice(0, equals).trim().toLowerCase() !== 'boundary') continue
-    let value = parameter.slice(equals + 1).trim()
-    if (value.length >= 2 && value.startsWith('"') && value.endsWith('"'))
-      value = value.slice(1, -1)
-    return value || undefined
+    const value = boundaryParameter(parameter)
+    if (value !== null) return value
   }
   return undefined
 }
