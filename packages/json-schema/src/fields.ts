@@ -227,16 +227,16 @@ function choiceControls(count: number): string[] {
   return ['combobox', 'select']
 }
 
-const FORMATS: Record<string, string[]> = {
-  date: ['date-picker', 'date'],
-  'date-time': ['datetime', 'input'],
-  time: ['time', 'input'],
-  email: ['email', 'input'],
-  'idn-email': ['email', 'input'],
-  uri: ['url', 'input'],
-  url: ['url', 'input'],
-  color: ['color', 'input'],
-}
+const FORMATS = new Map<unknown, readonly string[]>([
+  ['date', ['date-picker', 'date']],
+  ['date-time', ['datetime', 'input']],
+  ['time', ['time', 'input']],
+  ['email', ['email', 'input']],
+  ['idn-email', ['email', 'input']],
+  ['uri', ['url', 'input']],
+  ['url', ['url', 'input']],
+  ['color', ['color', 'input']],
+])
 
 function numberControls(schema: SchemaObject): string[] {
   const min = schema['minimum']
@@ -248,8 +248,8 @@ function numberControls(schema: SchemaObject): string[] {
 }
 
 function stringControls(schema: SchemaObject, hint: FieldHint): string[] {
-  const format = schema['format']
-  if (isString(format) && FORMATS[format]) return FORMATS[format]
+  const byFormat = FORMATS.get(schema['format'])
+  if (byFormat) return [...byFormat]
   const maxLength = schema['maxLength']
   if ((isNumber(maxLength) && maxLength > 200) || hint.multiline) return ['textarea']
   return ['input']
