@@ -210,12 +210,20 @@ export default class Field<
 
   get status(): FieldStatus {
     // A stopped machine (the field was torn down) has no state.
-    return this.lifecycle.state ?? FieldStatus.Idle
+    const state = this.lifecycle.state ?? FieldStatus.Idle
+    return state === FieldStatus.Pending && !this.buffer ? FieldStatus.Idle : state
   }
 
-  /** A value the user chose but hasn't committed yet (confirm or inline mode). */
+  /** The model that the user chose the buffered value for. */
+  bufferedModel?: M
+
+  /**
+   * A value the user chose but hasn't committed yet (confirm or inline mode). It is for one
+   * model: when the form gets another `@model`, the value does not go to that one.
+   */
   get buffer(): { value: PathValue<M, P> } | null {
-    return this.lifecycle.buffer
+    const buffer = this.lifecycle.buffer
+    return this.bufferedModel === this.form.model ? buffer : null
   }
 
   /** The inline editor is open. */
@@ -368,8 +376,10 @@ export default class Field<
   /** Controls aren't typed against values, so what they send is taken as the path's type. */
   onChange = (sent: unknown) => {
     const value = sent as PathValue<M, P>
-    if (this.requiresConfirm) this.lifecycle.change(value)
-    else this.form.commit(this.path, value)
+    if (this.requiresConfirm) {
+      this.bufferedModel = this.form.model
+      this.lifecycle.change(value)
+    } else this.form.commit(this.path, value)
   }
 
   commit = () => {

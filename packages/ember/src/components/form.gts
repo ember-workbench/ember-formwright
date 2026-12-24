@@ -177,7 +177,8 @@ export default class Form<M extends object = object>
   extends Component<FormSignature<M>>
   implements FormState<M>
 {
-  @tracked errors: ErrorMap<M> = noErrors()
+  /** The result of the last validation, and the model that it is for. */
+  @tracked private validated?: { model: M; errors: ErrorMap<M> }
   /** The submit's state machine: only a root form has one; a nested form shares its root's. */
   lifecycle?: FormMachine
   /**
@@ -212,6 +213,11 @@ export default class Form<M extends object = object>
 
   get model(): M {
     return this.args.model
+  }
+
+  /** The errors of the last validation. They are not for another `@model` that the form gets. */
+  get errors(): ErrorMap<M> {
+    return this.validated?.model === this.model ? this.validated.errors : noErrors()
   }
 
   get name(): string {
@@ -410,12 +416,13 @@ export default class Form<M extends object = object>
 
   async validate(): Promise<boolean> {
     const run = ++this.validationRun
+    const model = this.model
     const [errors, ...children] = await Promise.all([
-      runValidator(this.args.validator, this.model),
+      runValidator(this.args.validator, model),
       ...this.children.map(c => c.validate()),
     ])
     // An older, slower validation finishing last must not overwrite a newer result.
-    if (run === this.validationRun && !this.isDestroying) this.errors = errors
+    if (run === this.validationRun && !this.isDestroying) this.validated = { model, errors }
     return !hasErrors(errors) && children.every(Boolean)
   }
 
@@ -550,7 +557,7 @@ export default class Form<M extends object = object>
       }
     }
     for (const field of this.fields) field.discard()
-    this.errors = noErrors()
+    this.validated = undefined
     this.changed()
     this.keyReused = false
     this.lifecycle?.reset()
