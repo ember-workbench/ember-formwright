@@ -73,7 +73,7 @@ export const FieldControl: TOC<FieldControlSignature> = <template>
         class="fw-display"
         style={{field.anchorStyle}}
         disabled={{field.disabled}}
-        aria-expanded={{if field.isEditing "true" "false"}}
+        aria-expanded={{field.expanded}}
         data-fw-anchor={{field.id}}
         data-test-fw-display
         {{on "click" field.edit}}
@@ -88,9 +88,9 @@ export const FieldControl: TOC<FieldControlSignature> = <template>
 
     {{#if field.showControl}}
       <div
-        class="fw-control-area{{if field.useCallout ' fw-callout'}}"
-        popover={{if field.useCallout "auto"}}
-        style={{if field.useCallout field.calloutStyle}}
+        class="fw-control-area{{field.calloutClass}}"
+        popover={{field.popoverMode}}
+        style={{field.controlStyle}}
         {{field.openPopover field.useCallout}}
         {{field.focusControl field.isEditing}}
         {{on "toggle" field.onCalloutToggle}}
@@ -107,7 +107,7 @@ export const FieldControl: TOC<FieldControlSignature> = <template>
             readonly=field.readonly
             required=field.args.required
             invalid=field.isInvalid
-            describedBy=(if field.isGroup undefined field.describedBy)
+            describedBy=field.controlDescribedBy
             placeholder=field.args.placeholder
             label=field.args.label
             options=field.loose.options

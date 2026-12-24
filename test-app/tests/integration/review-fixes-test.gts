@@ -2,6 +2,7 @@ import { module, test } from 'qunit'
 import { FormHarness, RadioHarness, testElement } from '@ember-formwright/test-support'
 import { setupRenderingTest } from 'test-app/tests/helpers'
 import {
+  fillIn,
   render,
   rerender,
   settled,
@@ -10,7 +11,14 @@ import {
   waitUntil,
 } from '@ember/test-helpers'
 import { tracked } from '@glimmer/tracking'
-import { Form, runValidator, type ErrorMap } from '@ember-formwright/ember'
+import {
+  Form,
+  registerControl,
+  runValidator,
+  type ControlSignature,
+  type ErrorMap,
+} from '@ember-formwright/ember'
+import type { TOC } from '@ember/component/template-only'
 import { TestForm } from 'test-app/tests/helpers/test-form'
 
 class User {
@@ -25,6 +33,17 @@ class Holder {
   @tracked show = true
   constructor(user: User) {
     this.user = user
+  }
+}
+
+const Describes: TOC<ControlSignature<string>> = <template>
+  <output>{{@describedBy}}</output>
+</template>
+
+declare module '@ember-formwright/ember' {
+  interface FormwrightControls {
+    'review-fixes-group': ControlSignature<string>
+    'review-fixes-single': ControlSignature<string>
   }
 }
 
@@ -348,5 +367,50 @@ module('Integration | review fixes', function (hooks) {
     await car.submit()
     assert.dom('[data-test-fw-field="constructor"] [data-test-fw-error]').hasText('No')
     assert.dom('[data-test-fw-error]').exists({ count: 1 })
+  })
+
+  test('a submit saves each level of nested forms in turn, and only the forms with changes', async function (assert) {
+    const saved: string[] = []
+    const part = (name: string, city: string) => ({ city, save: () => void saved.push(name) })
+    const root = part('root', '')
+    const clean = part('clean', 'Paris')
+    const changed = part('changed', 'Paris')
+    const inner = part('inner', 'Paris')
+    await render(
+      <template>
+        <Form @model={{root}} as |f|>
+          <f.Form @model={{clean}} @name="clean" as |c|>
+            <c.Field @for="city" @label="City" />
+          </f.Form>
+          <f.Form @model={{changed}} @name="address" as |c|>
+            <c.Form @model={{inner}} @name="inner" as |i|>
+              <i.Field @for="city" @label="City" />
+            </c.Form>
+            <c.Field @for="city" @label="City" />
+          </f.Form>
+          <f.Submit />
+        </Form>
+      </template>,
+    )
+    await fillIn('[data-test-fw-form="address"] > [data-test-fw-field="city"] input', 'Rome')
+    await fillIn('[data-test-fw-form="inner"] input', 'Oslo')
+    await ui.submit()
+    assert.deepEqual(saved, ['root', 'changed', 'inner'])
+  })
+
+  test('the fieldset of a group has its description, and the control has none', async function (assert) {
+    registerControl('review-fixes-group', Describes, { group: true })
+    registerControl('review-fixes-single', Describes)
+    const model = { group: '', single: '' }
+    await render(
+      <template>
+        <Form @model={{model}} as |f|>
+          <f.Field @for="group" @control="review-fixes-group" @label="Group" @hint="A hint" />
+          <f.Field @for="single" @control="review-fixes-single" @label="Single" @hint="A hint" />
+        </Form>
+      </template>,
+    )
+    assert.dom('[data-test-fw-field="group"] output').hasText('')
+    assert.dom('[data-test-fw-field="single"] output').hasText(/-hint$/)
   })
 })

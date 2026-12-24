@@ -477,19 +477,23 @@ export default class Form<M extends object = object>
 
     lifecycle.save()
     try {
-      await this.save()
-      // Breadth-first: a child saves after its parent, so it can rely on the parent's id.
-      let level = this.children
-      while (level.length) {
-        await Promise.all(level.filter(c => c.needsSave).map(c => c.save()))
-        level = level.flatMap(c => c.children)
-      }
+      await this.saveTree()
       this.markSaved()
       lifecycle.saved()
     } catch (error) {
       lifecycle.failed()
       if (!this.args.failedSubmit) throw error
       this.args.failedSubmit(error)
+    }
+  }
+
+  /** Breadth-first: a child saves after its parent, so it can rely on the parent's id. */
+  async saveTree(): Promise<void> {
+    await this.save()
+    let level = this.children
+    while (level.length) {
+      await Promise.all(level.filter(c => c.needsSave).map(c => c.save()))
+      level = level.flatMap(c => c.children)
     }
   }
 

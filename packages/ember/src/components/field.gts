@@ -328,6 +328,11 @@ export default class Field<
     return ids.length ? ids.join(' ') : undefined
   }
 
+  /** A group's fieldset has the descriptions, so its control has none. */
+  get controlDescribedBy() {
+    return this.isGroup ? undefined : this.describedBy
+  }
+
   get requiresConfirm() {
     return this.form.inline || (this.args.requireConfirm ?? this.form.requireConfirm)
   }
@@ -347,6 +352,19 @@ export default class Field<
 
   get useCallout() {
     return this.form.inline && this.form.callout && this.isEditing
+  }
+
+  /** `aria-expanded` of the inline value, which opens the control. */
+  get expanded(): 'true' | 'false' {
+    return this.isEditing ? 'true' : 'false'
+  }
+
+  get calloutClass(): string {
+    return this.useCallout ? ' fw-callout' : ''
+  }
+
+  get popoverMode(): 'auto' | undefined {
+    return this.useCallout ? 'auto' : undefined
   }
 
   get displayValue(): string {
@@ -369,6 +387,10 @@ export default class Field<
 
   get calloutStyle() {
     return htmlSafe(`position-anchor: --${this.id}`)
+  }
+
+  get controlStyle() {
+    return this.useCallout ? this.calloutStyle : undefined
   }
 
   // ---- actions -------------------------------------------------------------------------
