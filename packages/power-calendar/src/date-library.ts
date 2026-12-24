@@ -185,6 +185,19 @@ function endOfWeek(day: Date, start: number): Date {
   return d
 }
 
+/** With a unit, the ends are the start of the first unit and the end of the last one. */
+function isBetween(date: Date, start: Date, end: Date, unit?: string): boolean {
+  const from = unit ? startOf(start, unit) : start
+  const to = unit ? endOf(end, unit) : end
+  return +from <= +date && +date <= +to
+}
+
+/** The milliseconds between two local times, as if each day had 24 hours. */
+function diff(a: Date, b: Date): number {
+  const offset = a.getTimezoneOffset() - b.getTimezoneOffset()
+  return +a - +b - offset * 60_000
+}
+
 /**
  * An ember-power-calendar date library built on `Date` and `Intl`, with no dependencies.
  * `registerPowerCalendarControls` registers it unless the app registered one of its own.
@@ -202,8 +215,8 @@ export const nativeDateLibrary: DateLibrary = {
   isAfter: (a, b) => +a > +b,
   isBefore: (a, b) => +a < +b,
   isSame,
-  isBetween: (date, start, end) => +start <= +date && +date <= +end,
-  diff: (a, b) => +a - +b,
+  isBetween,
+  diff,
   normalizeDate: date => (date instanceof Date ? date : undefined),
   normalizeRangeActionValue: value => ({ date: value.date }),
   normalizeMultipleActionValue: value => ({ date: value.date }),
