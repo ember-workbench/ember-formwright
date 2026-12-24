@@ -462,6 +462,13 @@ function discriminatorOf(branches: SchemaObject[]): string | undefined {
   })
 }
 
+/** A branch with the `properties` next to the `oneOf`: they are in the value for each branch. */
+function withSiblings(schema: SchemaObject, branch: SchemaObject): SchemaObject {
+  if (!isObject(schema['properties'])) return branch
+  const { oneOf: _oneOf, anyOf: _anyOf, ...siblings } = schema
+  return mergePart(siblings, branch)
+}
+
 /** A `oneOf` or `anyOf` of objects: its branches, and the discriminator if there is one. */
 function branchesOf(
   walk: Walk,
@@ -470,13 +477,14 @@ function branchesOf(
 ): Pick<FieldDescriptor, 'branches' | 'discriminator'> | undefined {
   const raw = schema['oneOf'] ?? schema['anyOf']
   if (!isArray(raw) || optionsOf(schema)) return undefined
-  const resolved = raw.map(b => resolveSchema(walk.root, b))
-  if (resolved.length < 2 || !resolved.every(isObjectSchema)) return undefined
+  const own = raw.map(b => resolveSchema(walk.root, b))
+  if (own.length < 2 || !own.every(isObjectSchema)) return undefined
+  const resolved = own.map(b => withSiblings(schema, b))
   const discriminator = discriminatorOf(resolved)
   const branches = resolved.map((branch, index): Branch => {
     const fields = describe(walk, branch, path).filter(f => f.key !== discriminator)
     return {
-      title: isString(branch['title']) ? branch['title'] : `Option ${index + 1}`,
+      title: isString(own[index]!['title']) ? own[index]!['title'] : `Option ${index + 1}`,
       ...(discriminator ? { value: constOf(branch, discriminator) } : {}),
       schema: branch,
       fields,
