@@ -332,7 +332,7 @@ function nestedShape(
   path: string,
 ): Shape {
   const fields = describe(walk, container, path)
-  return { kind, fields, logic: logicFor(walk, container, path, fields) }
+  return { kind, fields, logic: logicFor(walk, container, path) }
 }
 
 /** The shape of a property that holds one value, or an array of values. */
@@ -430,13 +430,9 @@ function conditionsOf(container: SchemaObject): SchemaObject[] {
   return [...((container[CONDITIONS] as SchemaObject[] | undefined) ?? []), ...own]
 }
 
-function logicFor(
-  walk: Walk,
-  container: SchemaObject,
-  prefix: string,
-  fields: readonly FieldDescriptor[],
-): FieldLogic {
-  const base = new Set(fields.map(f => f.key))
+function logicFor(walk: Walk, container: SchemaObject, prefix: string): FieldLogic {
+  // Also the properties with no field: a hidden one, and the discriminator of a branch.
+  const base = new Set(Object.keys({ ...(container['properties'] as SchemaObject) }))
   const conditions = conditionsOf(container).map(c => ({
     test: subschema(walk, resolveSchema(walk.root, c['if'])),
     then: partOf(walk, c['then'] ?? {}, prefix, base),
@@ -499,7 +495,7 @@ function branchesOf(
       ...(discriminator ? { value: constOf(branch, discriminator) } : {}),
       schema: subschema(walk, branch),
       fields,
-      logic: logicFor(walk, branch, path, fields),
+      logic: logicFor(walk, branch, path),
     }
   })
   return { branches, ...(discriminator ? { discriminator } : {}) }
@@ -515,7 +511,7 @@ export function logicOf(schema: object, options: FieldsOfOptions = {}): FieldLog
   const root = schema as SchemaObject
   const walk = { root, hints: options.hints ?? {} }
   const resolved = resolveSchema(root, root)
-  return logicFor(walk, resolved, '', describe(walk, resolved, ''))
+  return logicFor(walk, resolved, '')
 }
 
 const validators = new WeakMap<object, Validator>()
