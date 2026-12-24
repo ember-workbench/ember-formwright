@@ -35,6 +35,17 @@ export function defaultsOf(fields: readonly FieldDescriptor[]): Record<string, u
   return model
 }
 
+/** The value of an object, a choice or a list in a model. With none, the model gets one. */
+function containerAt(record: Record<string, unknown>, field: FieldDescriptor): unknown {
+  const value = record[field.key]
+  if (value !== undefined && value !== null) return value
+  const made = startValue(field) ?? emptyValue(field)
+  // A plain write: on Ember 6, `set` here is a backtracking error, because it runs in a render.
+  // shortcut: a template that showed the empty key before this write does not update.
+  record[field.key] = made
+  return made
+}
+
 /**
  * Gives a model the objects and lists that its schema has and it does not, so that nested forms
  * and lists have a value to edit. It does not change a value that is there.
@@ -42,14 +53,7 @@ export function defaultsOf(fields: readonly FieldDescriptor[]): Record<string, u
 export function fillContainers(model: object, fields: readonly FieldDescriptor[]): void {
   for (const field of fields) {
     if (field.kind === 'field') continue
-    const record = model as Record<string, unknown>
-    let value: unknown = record[field.key]
-    if (value === undefined || value === null) {
-      value = startValue(field) ?? emptyValue(field)
-      // A plain write: on Ember 6, `set` here is a backtracking error, because it runs in a render.
-      // shortcut: a template that showed the empty key before this write does not update.
-      record[field.key] = value
-    }
+    const value = containerAt(model as Record<string, unknown>, field)
     if (field.kind === 'object' && isPlainObject(value)) fillContainers(value, field.fields ?? [])
   }
 }

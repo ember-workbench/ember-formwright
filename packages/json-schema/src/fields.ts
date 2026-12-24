@@ -109,6 +109,12 @@ export interface FieldsOfOptions {
 
 const isObject = (value: unknown): value is SchemaObject => isPlainObject(value)
 
+/** The object at a key of a schema, or an empty one. */
+function objectAt(schema: SchemaObject, key: string): SchemaObject {
+  const value = schema[key]
+  return isObject(value) ? value : {}
+}
+
 /** The node at a local reference (`#/$defs/Address`). */
 function at(root: SchemaObject, ref: string): SchemaObject | undefined {
   let node: unknown = root
@@ -272,19 +278,24 @@ function stringControls(schema: SchemaObject, hint: FieldHint): string[] {
   return ['input']
 }
 
+/** The controls of an array of values: a group, when its items have options. */
+function arrayControls(schema: SchemaObject): string[] {
+  return optionsOf(objectAt(schema, 'items')) ? ['checkbox-group', 'toggle-group'] : ['input']
+}
+
+function controlsOfType(schema: SchemaObject, hint: FieldHint): string[] {
+  const types = typesOf(schema)
+  if (types.includes('array')) return arrayControls(schema)
+  if (types.includes('boolean')) return ['switch', 'checkbox']
+  if (types.includes('integer') || types.includes('number')) return numberControls(schema)
+  return stringControls(schema, hint)
+}
+
 /** The control names for a schema that holds one value, best first. */
 export function controlsFor(schema: SchemaObject, hint: FieldHint = {}): string[] {
   if (hint.control) return [hint.control]
   const options = optionsOf(schema)
-  if (options) return choiceControls(options.length)
-  const types = typesOf(schema)
-  if (types.includes('array')) {
-    const items = isObject(schema['items']) ? schema['items'] : {}
-    return optionsOf(items) ? ['checkbox-group', 'toggle-group'] : ['input']
-  }
-  if (types.includes('boolean')) return ['switch', 'checkbox']
-  if (types.includes('integer') || types.includes('number')) return numberControls(schema)
-  return stringControls(schema, hint)
+  return options ? choiceControls(options.length) : controlsOfType(schema, hint)
 }
 
 /** A warning in development builds only. */
@@ -447,6 +458,32 @@ function conditionsOf(container: SchemaObject): SchemaObject[] {
   return [...((container[CONDITIONS] as SchemaObject[] | undefined) ?? []), ...own]
 }
 
+/** The parts that a property turns on. */
+function dependentsFor(
+  walk: Walk,
+  container: SchemaObject,
+  prefix: string,
+  base: Set<string>,
+): FieldLogic['dependents'] {
+  // Draft-07 `dependencies` holds both forms: a list of names, or a schema.
+  const legacy = objectAt(container, 'dependencies')
+  const dependents: FieldLogic['dependents'] = []
+  for (const [key, names] of Object.entries({
+    ...objectAt(container, 'dependentRequired'),
+    ...legacy,
+  })) {
+    if (isArray(names))
+      dependents.push({ key, part: { required: names.filter(isString), fields: [] } })
+  }
+  for (const [key, raw] of Object.entries({
+    ...objectAt(container, 'dependentSchemas'),
+    ...legacy,
+  })) {
+    if (isObject(raw)) dependents.push({ key, part: partOf(walk, raw, prefix, base) })
+  }
+  return dependents
+}
+
 function logicFor(walk: Walk, container: SchemaObject, prefix: string): FieldLogic {
   // Also the properties with no field: a hidden one, and the discriminator of a branch.
   const base = new Set(Object.keys({ ...(container['properties'] as SchemaObject) }))
@@ -455,19 +492,7 @@ function logicFor(walk: Walk, container: SchemaObject, prefix: string): FieldLog
     then: partOf(walk, c['then'] ?? {}, prefix, base),
     else: partOf(walk, c['else'] ?? {}, prefix, base),
   }))
-  const required = isObject(container['dependentRequired']) ? container['dependentRequired'] : {}
-  const schemas = isObject(container['dependentSchemas']) ? container['dependentSchemas'] : {}
-  // Draft-07 `dependencies` holds both forms: a list of names, or a schema.
-  const legacy = isObject(container['dependencies']) ? container['dependencies'] : {}
-  const dependents: FieldLogic['dependents'] = []
-  for (const [key, names] of Object.entries({ ...required, ...legacy })) {
-    if (isArray(names))
-      dependents.push({ key, part: { required: names.filter(isString), fields: [] } })
-  }
-  for (const [key, raw] of Object.entries({ ...schemas, ...legacy })) {
-    if (isObject(raw)) dependents.push({ key, part: partOf(walk, raw, prefix, base) })
-  }
-  return { conditions, dependents }
+  return { conditions, dependents: dependentsFor(walk, container, prefix, base) }
 }
 
 /** The `const` of a property in a branch, if it has one. */

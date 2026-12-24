@@ -170,6 +170,20 @@ module('Integration | jsonSchema', function (hooks) {
     assert.deepEqual(await check(validator, { gift: true, message: 'x' }), {
       message: ['Enter 3 characters or more'],
     })
+    assert.deepEqual(await check(validator, { creditCard: '4111', gift: true, message: 'x' }), {
+      billingAddress: ['Required'],
+      message: ['Enter 3 characters or more'],
+    })
+  })
+
+  test('an item that matches two branches keeps its error next to an item that matches none', async function (assert) {
+    const schema = {
+      properties: { codes: { items: { oneOf: [{ minLength: 3 }, { pattern: '^a' }] } } },
+    }
+    assert.deepEqual(await check(jsonSchema(schema), { codes: ['abcd', 'x'] }), {
+      'codes.0': ['The value matches more than one option'],
+      'codes.1': ['Enter 3 characters or more'],
+    })
   })
 
   test('a failed oneOf keeps the branch of the const or the type that the value has', async function (assert) {

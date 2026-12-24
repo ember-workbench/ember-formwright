@@ -131,6 +131,8 @@ module('Integration | schema fields', function (hooks) {
         rating: { type: 'integer', minimum: 1, maximum: 5 },
         age: { type: 'integer', minimum: 0 },
         price: { type: ['number', 'null'] },
+        scores: { type: 'array', items: { type: 'number' } },
+        any: { type: 'array' },
       },
     })
     assert.deepEqual(byKey(fields, 'rating').controls, ['slider', 'number'])
@@ -140,6 +142,8 @@ module('Integration | schema fields', function (hooks) {
       ['number', 'input'],
       'null is not a type of field',
     )
+    assert.deepEqual(byKey(fields, 'scores').controls, ['input'], 'an array with no options')
+    assert.deepEqual(byKey(fields, 'any').controls, ['input'], 'an array with no items')
   })
 
   test('objects and arrays of objects get child descriptors', function (assert) {

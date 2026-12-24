@@ -227,16 +227,18 @@ const BY_KEYWORD: Record<string, Message> = {
   oneOf: messages.oneOf,
 }
 
+/** The message for a value of the wrong type: the first type that is not `null`. */
+function typeMessage(limit: unknown): Message {
+  const type = (isArray(limit) ? limit : [limit]).find(t => t !== 'null')
+  return (isString(type) && TYPES[type]) || messages.invalid
+}
+
 /** The built-in message of an issue, and the values for its placeholders. */
 function messageOf(issue: JsonSchemaIssue): [Message, Record<string, unknown>] {
   if (issue.keyword === 'format' && isString(issue.limit)) {
     return [FORMATS[issue.limit] ?? messages.format, { format: issue.limit }]
   }
-  if (issue.keyword === 'type') {
-    const types = isArray(issue.limit) ? issue.limit : [issue.limit]
-    const type = types.find(t => t !== 'null')
-    return [(isString(type) && TYPES[type]) || messages.invalid, {}]
-  }
+  if (issue.keyword === 'type') return [typeMessage(issue.limit), {}]
   const limit = issue.limit
   return [BY_KEYWORD[issue.keyword] ?? messages.invalid, { limit, count: limit }]
 }
