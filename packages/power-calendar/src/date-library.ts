@@ -25,25 +25,26 @@ function unitOf(unit: string): string {
   return unit.replace(/s$/, '')
 }
 
-function add(date: Date, quantity: number, unit: string): Date {
+/** Clamps to the target month's last day, as moment and luxon do (Jan 31 + 1 month = Feb 28). */
+function addMonths(date: Date, quantity: number): Date {
   const d = new Date(date)
-  switch (unitOf(unit)) {
-    case 'year':
-      return add(date, 12 * quantity, 'month')
-    case 'month': {
-      // Clamp to the target month's last day, as moment and luxon do (Jan 31 + 1 month = Feb 28).
-      const day = d.getDate()
-      d.setDate(1)
-      d.setMonth(d.getMonth() + quantity)
-      d.setDate(Math.min(day, localDay(d.getFullYear(), d.getMonth() + 1, 0).getDate()))
-      break
-    }
-    case 'week':
-      d.setDate(d.getDate() + 7 * quantity)
-      break
-    case 'day':
-      d.setDate(d.getDate() + quantity)
-      break
+  const day = d.getDate()
+  d.setDate(1)
+  d.setMonth(d.getMonth() + quantity)
+  d.setDate(Math.min(day, localDay(d.getFullYear(), d.getMonth() + 1, 0).getDate()))
+  return d
+}
+
+function addDays(date: Date, quantity: number): Date {
+  const d = new Date(date)
+  d.setDate(d.getDate() + quantity)
+  return d
+}
+
+/** Any other unit is a number of milliseconds. */
+function addTime(date: Date, quantity: number, unit: string): Date {
+  const d = new Date(date)
+  switch (unit) {
     case 'hour':
       d.setHours(d.getHours() + quantity)
       break
@@ -57,6 +58,22 @@ function add(date: Date, quantity: number, unit: string): Date {
       d.setTime(d.getTime() + quantity)
   }
   return d
+}
+
+function add(date: Date, quantity: number, unit: string): Date {
+  const u = unitOf(unit)
+  switch (u) {
+    case 'year':
+      return addMonths(date, 12 * quantity)
+    case 'month':
+      return addMonths(date, quantity)
+    case 'week':
+      return addDays(date, 7 * quantity)
+    case 'day':
+      return addDays(date, quantity)
+    default:
+      return addTime(date, quantity, u)
+  }
 }
 
 function startOf(date: Date, unit: string): Date {
@@ -117,36 +134,31 @@ function weekdays(format: 'long' | 'short' | 'narrow'): string[] {
 
 const TOKENS = /YYYY|MMMM|MMM|MM|M|DD|D|dddd|ddd/g
 
+const pad = (n: number) => String(n).padStart(2, '0')
+
+function part(date: Date, locale_: string, options: Intl.DateTimeFormatOptions): string {
+  return new Intl.DateTimeFormat(locale_, options).format(date)
+}
+
+/** The text of each token that `TOKENS` finds. */
+const TOKEN_TEXT = new Map<string, (date: Date, locale_: string) => string>([
+  ['YYYY', date => String(date.getFullYear())],
+  ['MMMM', (date, locale_) => part(date, locale_, { month: 'long' })],
+  ['MMM', (date, locale_) => part(date, locale_, { month: 'short' })],
+  ['MM', date => pad(date.getMonth() + 1)],
+  ['M', date => String(date.getMonth() + 1)],
+  ['DD', date => pad(date.getDate())],
+  ['D', date => String(date.getDate())],
+  ['dddd', (date, locale_) => part(date, locale_, { weekday: 'long' })],
+  // `ddd` is compared with English names (`disabledDates` takes 'Sat', 'Sun', ...).
+  ['ddd', date => part(date, 'en-US', { weekday: 'short' })],
+])
+
 function formatDate(date: Date, format: string, locale_: string | null = null): string {
   const loc = locale_ ?? locale()
   // The nav title: let Intl order the month and year for the locale.
-  if (format === 'MMMM YYYY') {
-    return new Intl.DateTimeFormat(loc, { month: 'long', year: 'numeric' }).format(date)
-  }
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return format.replace(TOKENS, token => {
-    switch (token) {
-      case 'YYYY':
-        return String(date.getFullYear())
-      case 'MMMM':
-        return new Intl.DateTimeFormat(loc, { month: 'long' }).format(date)
-      case 'MMM':
-        return new Intl.DateTimeFormat(loc, { month: 'short' }).format(date)
-      case 'MM':
-        return pad(date.getMonth() + 1)
-      case 'M':
-        return String(date.getMonth() + 1)
-      case 'DD':
-        return pad(date.getDate())
-      case 'D':
-        return String(date.getDate())
-      case 'dddd':
-        return new Intl.DateTimeFormat(loc, { weekday: 'long' }).format(date)
-      default:
-        // `ddd` is compared with English names (`disabledDates` takes 'Sat', 'Sun', ...).
-        return new Intl.DateTimeFormat('en-US', { weekday: 'short' }).format(date)
-    }
-  })
+  if (format === 'MMMM YYYY') return part(date, loc, { month: 'long', year: 'numeric' })
+  return format.replace(TOKENS, token => TOKEN_TEXT.get(token)!(date, loc))
 }
 
 const DURATION_UNITS: Record<string, number> = {

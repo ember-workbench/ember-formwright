@@ -96,6 +96,15 @@ describe('formatDate', () => {
     it(format, () => assert.equal(lib.formatDate(date, format, 'fr'), expected))
   }
 
+  it('has a long and a short month name', () => {
+    const july = new Date(2026, 6, 14)
+    assert.equal(lib.formatDate(july, 'MMM MMMM', 'en-US'), 'Jul July')
+  })
+
+  it('puts the month and the year of the title in the order of the locale', () => {
+    assert.equal(lib.formatDate(date, 'MMMM YYYY', 'ja'), '2026年3月')
+  })
+
   it('uses the locale of withLocale, then the locale before it', () => {
     lib.withLocale('fr', () => {
       assert.equal(lib.formatDate(date, 'dddd', null), 'mercredi')
