@@ -50,6 +50,9 @@ function add(date: Date, quantity: number, unit: string): Date {
     case 'minute':
       d.setMinutes(d.getMinutes() + quantity)
       break
+    case 'second':
+      d.setTime(d.getTime() + 1000 * quantity)
+      break
     default:
       d.setTime(d.getTime() + quantity)
   }
