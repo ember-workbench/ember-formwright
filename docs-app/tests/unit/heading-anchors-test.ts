@@ -33,4 +33,10 @@ module('Unit | linkHeadings', function () {
     linkHeadings(element, '')
     assert.strictEqual(element.querySelectorAll('a.heading-anchor').length, 2)
   })
+
+  test('a hash that is not valid percent-encoding names nothing', function (assert) {
+    const element = prose()
+    assert.false(linkHeadings(element, '#100%'))
+    assert.dom('#setup a.heading-anchor', element).exists('the headings get their links')
+  })
 })
