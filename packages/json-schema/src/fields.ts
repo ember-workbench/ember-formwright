@@ -292,6 +292,16 @@ interface Walk {
   hints: FieldHints
 }
 
+/** The root of each schema that `matches` gets from the walk: a condition, a branch or a rule. */
+const roots = new WeakMap<object, SchemaObject>()
+
+/** A part of the schema to validate alone. It is a copy, so two roots can share the original. */
+function subschema(walk: Walk, part: SchemaObject): SchemaObject {
+  const copy = { ...part }
+  roots.set(copy, walk.root)
+  return copy
+}
+
 /** The hint of a path: `x-formwright` of the schema, then `@hints`. */
 function hintOf(walk: Walk, schema: SchemaObject, path: string): FieldHint {
   const own = isObject(schema['x-formwright']) ? (schema['x-formwright'] as FieldHint) : {}
@@ -360,6 +370,7 @@ function describeProperty(walk: Walk, property: Property): FieldDescriptor | und
   const schema = resolveSchema(walk.root, raw)
   const hint = hintOf(walk, schema, path)
   if (hint.hidden) return undefined
+  if (hint.rule) roots.set(hint.rule.when.schema, walk.root)
   const base = {
     key,
     path,
@@ -427,7 +438,7 @@ function logicFor(
 ): FieldLogic {
   const base = new Set(fields.map(f => f.key))
   const conditions = conditionsOf(container).map(c => ({
-    test: resolveSchema(walk.root, c['if']),
+    test: subschema(walk, resolveSchema(walk.root, c['if'])),
     then: partOf(walk, c['then'] ?? {}, prefix, base),
     else: partOf(walk, c['else'] ?? {}, prefix, base),
   }))
@@ -486,7 +497,7 @@ function branchesOf(
     return {
       title: isString(own[index]!['title']) ? own[index]!['title'] : `Option ${index + 1}`,
       ...(discriminator ? { value: constOf(branch, discriminator) } : {}),
-      schema: branch,
+      schema: subschema(walk, branch),
       fields,
       logic: logicFor(walk, branch, path, fields),
     }
@@ -509,11 +520,17 @@ export function logicOf(schema: object, options: FieldsOfOptions = {}): FieldLog
 
 const validators = new WeakMap<object, Validator>()
 
+/** The definitions of the root schema: a `$ref` inside a part of the schema points to them. */
+function definitionsOf(schema: object): SchemaObject {
+  const { $defs, definitions } = roots.get(schema) ?? {}
+  return { ...($defs ? { $defs } : {}), ...(definitions ? { definitions } : {}) }
+}
+
 /** Whether a value matches a schema. Each schema gets one validator. */
 export function matches(schema: object, value: unknown): boolean {
   let validator = validators.get(schema)
   if (!validator) {
-    validator = new Validator(schema as Schema, '2020-12', true)
+    validator = new Validator({ ...schema, ...definitionsOf(schema) } as Schema, '2020-12', true)
     validators.set(schema, validator)
   }
   return validator.validate(value).valid
