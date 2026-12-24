@@ -136,6 +136,22 @@ const mergeObject = (merged: SchemaObject, part: SchemaObject, key: string) => (
   ...(part[key] as SchemaObject),
 })
 
+/** What two parts need for one property: the names of both, or a schema with both. */
+function mergeNeeds(a: unknown, b: unknown): unknown {
+  if (isArray(a) && isArray(b)) return [...new Set([...a, ...b])]
+  const schemaOf = (needs: unknown) => (isArray(needs) ? { required: needs } : needs)
+  return { allOf: [schemaOf(a), schemaOf(b)] }
+}
+
+/** The merge of one keyword that says what a property needs. It keeps the needs of both. */
+function mergeDependents(merged: SchemaObject, part: SchemaObject, keyword: string): SchemaObject {
+  const all = { ...(merged[keyword] as SchemaObject) }
+  for (const [key, needs] of Object.entries({ ...(part[keyword] as SchemaObject) })) {
+    all[key] = Object.hasOwn(all, key) ? mergeNeeds(all[key], needs) : needs
+  }
+  return all
+}
+
 /** The merge of `required`: the names of both, with no repeat. */
 const mergeRequired = (merged: SchemaObject, part: SchemaObject): string[] => [
   ...new Set([
@@ -149,8 +165,9 @@ function mergePart(merged: SchemaObject, part: SchemaObject): SchemaObject {
   return {
     ...merged,
     ...part,
-    dependentRequired: mergeObject(merged, part, 'dependentRequired'),
-    dependentSchemas: mergeObject(merged, part, 'dependentSchemas'),
+    dependentRequired: mergeDependents(merged, part, 'dependentRequired'),
+    dependentSchemas: mergeDependents(merged, part, 'dependentSchemas'),
+    dependencies: mergeDependents(merged, part, 'dependencies'),
     properties: mergeObject(merged, part, 'properties'),
     required: mergeRequired(merged, part),
   }
