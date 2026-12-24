@@ -266,6 +266,7 @@ export class FileUploadControl extends Component<FileUploadControlSignature> {
   }
 
   retry = (entry: Upload): void => {
+    if (this.locked) return
     if (this.args.upload) void this.send(entry, this.args.upload)
   }
 
@@ -346,6 +347,7 @@ export class FileUploadControl extends Component<FileUploadControlSignature> {
               @upload={{upload}}
               @kind={{this.kindOf upload.file.name}}
               @size={{this.sizeOf upload.file}}
+              @locked={{this.locked}}
               @hasRemoveIcon={{this.hasRemoveIcon}}
               @removeLabel={{this.removeLabel upload.file.name}}
               @uploadingLabel={{this.uploadingLabel upload.file.name}}

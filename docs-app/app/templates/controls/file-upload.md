@@ -42,7 +42,8 @@ go through your translator, or take arguments (see
 
 The field connects the input like any other control. The input gets its id, so `<label for>`
 names it and focus goes to it. It also gets `name`, `required`, `aria-invalid` and
-`aria-describedby`. `@disabled` and `@readonly` both disable it and hide the remove buttons.
+`aria-describedby`. `@disabled` and `@readonly` both disable it and hide the Retry and remove
+buttons.
 
 ## Uploading as files are chosen
 

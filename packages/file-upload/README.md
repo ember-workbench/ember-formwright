@@ -76,7 +76,8 @@ It also has `retry(name)`, `uploading`, `failed`, `rejected`, `input` and `dropz
   and shows the error's message with Retry and remove buttons. The form doesn't wait for
   uploads on submit; the control has `data-uploading` and `aria-busy="true"` while any runs.
   Uploads aren't cancelled when the field is torn down; their results are dropped.
-- **Disabled and readonly.** Both disable the input, ignore drops and hide the remove buttons.
+- **Disabled and readonly.** Both disable the input, ignore drops and hide the Retry and remove
+  buttons.
 - **Queues.** Each control uses its own ember-file-upload queue, destroyed with the control.
 - **Drops.** Only files dragged from the desktop are taken, as ember-file-upload does by default.
 - **Native submit.** The input is cleared after each choice (so the same file can be picked
