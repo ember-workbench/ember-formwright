@@ -285,61 +285,25 @@ public sealed class IdempotencyEngine
     public async Task<Begin> BeginAsync(EngineRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var started = Stopwatch.GetTimestamp();
-        var method = request.Method.ToUpperInvariant();
-        var path = request.Path;
-        void Emit(IdempotencyEventType type, string? key = null) =>
-            _onEvent(new IdempotencyEvent(type, method, path, key, Stopwatch.GetElapsedTime(started)));
-        Begin Problem(ProblemName name, IdempotencyEventType type, string? key = null)
-        {
-            Emit(type, key);
-            return new Begin.Respond(IdempotencyProtocol.ProblemResponse(name));
-        }
-        bool Required() => request.EndpointRequiresKey || _required.IsRequired(path, method);
+        var call = new Call(this, request, request.Method.ToUpperInvariant(), Stopwatch.GetTimestamp());
 
-        if (!_methods.Contains(method)) return Begin.Pass.Instance;
+        if (!_methods.Contains(call.Method)) return Begin.Pass.Instance;
         var parsed = IdempotencyProtocol.ParseKey(request.Key);
-        if (parsed.Result == KeyResultKind.Missing)
-            return Required() ? Problem(ProblemName.MissingKey, IdempotencyEventType.MissingKey) : Begin.Pass.Instance;
-        if (parsed.Result == KeyResultKind.Invalid) return Problem(ProblemName.InvalidKey, IdempotencyEventType.InvalidKey);
+        if (parsed.Result != KeyResultKind.Valid) return WithNoValidKey(call, parsed.Result);
 
-        if ((request.ContentLength ?? 0) > _maxBodyBytes)
-        {
-            Emit(IdempotencyEventType.TooLarge);
-            return Begin.Pass.Instance;
-        }
-        var body = await request.ReadBody(_maxBodyBytes, cancellationToken).ConfigureAwait(false);
+        var body = await ReadBodyAsync(request, cancellationToken).ConfigureAwait(false);
         if (body is null)
         {
-            Emit(IdempotencyEventType.TooLarge);
+            call.Emit(IdempotencyEventType.TooLarge);
             return Begin.Pass.Instance;
         }
 
         var scope = request.Scope();
-        var key = IdempotencyProtocol.StoreKey(scope, method, path, parsed.Key!);
-        if (scope == "anonymous" && Volatile.Read(ref _anonymousReported) == 0 && Required()
-            && Interlocked.Exchange(ref _anonymousReported, 1) == 0)
-        {
-            Emit(IdempotencyEventType.AnonymousScope, key);
-        }
-        var print = IdempotencyProtocol.Fingerprint(method, request.Target, request.ContentType, body);
+        var key = IdempotencyProtocol.StoreKey(scope, call.Method, request.Path, parsed.Key!);
+        if (scope == "anonymous") ReportAnonymousScope(call, key);
+        var print = IdempotencyProtocol.Fingerprint(call.Method, request.Target, request.ContentType, body);
         var claim = await _store.ClaimAsync(key, print, _lockTimeout, cancellationToken).ConfigureAwait(false);
-        switch (claim)
-        {
-            case ClaimResult.Claimed claimed:
-                Emit(IdempotencyEventType.Claimed, key);
-                return new Begin.Proceed(new Ticket(key, claimed.Token, method, path, started));
-            case ClaimResult.InFlight inFlight when inFlight.Fingerprint != print:
-            case ClaimResult.Completed completed when completed.Fingerprint != print:
-                return Problem(ProblemName.KeyReused, IdempotencyEventType.KeyReused, key);
-            case ClaimResult.InFlight:
-                return Problem(ProblemName.InProgress, IdempotencyEventType.InProgress, key);
-            case ClaimResult.Completed completed:
-                Emit(IdempotencyEventType.Replayed, key);
-                return new Begin.Respond(Replay(completed.Response));
-            default:
-                throw new InvalidOperationException($"The store gave an unknown claim result: {claim}.");
-        }
+        return Decide(call, key, print, claim);
     }
 
     /// <summary>Saves or releases the record after the handler, by the status of its response.</summary>
@@ -381,6 +345,51 @@ public sealed class IdempotencyEngine
         return saved with { Headers = [.. saved.Headers, new(replayed.Key.ToLowerInvariant(), replayed.Value)] };
     }
 
+    /// <summary>A request with no key passes, except on a required route. An invalid key is refused on each route.</summary>
+    private static Begin WithNoValidKey(Call call, KeyResultKind result)
+    {
+        if (result == KeyResultKind.Invalid) return call.Refuse(ProblemName.InvalidKey, IdempotencyEventType.InvalidKey);
+        return call.RequiresKey() ? call.Refuse(ProblemName.MissingKey, IdempotencyEventType.MissingKey) : Begin.Pass.Instance;
+    }
+
+    /// <summary>The body, or null when it is over the limit. A Content-Length over the limit reads nothing.</summary>
+    private async ValueTask<byte[]?> ReadBodyAsync(EngineRequest request, CancellationToken cancellationToken)
+    {
+        if ((request.ContentLength ?? 0) > _maxBodyBytes) return null;
+        return await request.ReadBody(_maxBodyBytes, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Reports the first required route with the anonymous scope.</summary>
+    private void ReportAnonymousScope(Call call, string key)
+    {
+        if (Volatile.Read(ref _anonymousReported) == 0 && call.RequiresKey()
+            && Interlocked.Exchange(ref _anonymousReported, 1) == 0)
+        {
+            call.Emit(IdempotencyEventType.AnonymousScope, key);
+        }
+    }
+
+    /// <summary>What the claim of the store means for the request.</summary>
+    private Begin Decide(Call call, string key, string print, ClaimResult claim)
+    {
+        switch (claim)
+        {
+            case ClaimResult.Claimed claimed:
+                call.Emit(IdempotencyEventType.Claimed, key);
+                return new Begin.Proceed(new Ticket(key, claimed.Token, call.Method, call.Request.Path, call.Started));
+            case ClaimResult.InFlight inFlight when inFlight.Fingerprint != print:
+            case ClaimResult.Completed completed when completed.Fingerprint != print:
+                return call.Refuse(ProblemName.KeyReused, IdempotencyEventType.KeyReused, key);
+            case ClaimResult.InFlight:
+                return call.Refuse(ProblemName.InProgress, IdempotencyEventType.InProgress, key);
+            case ClaimResult.Completed completed:
+                call.Emit(IdempotencyEventType.Replayed, key);
+                return new Begin.Respond(Replay(completed.Response));
+            default:
+                throw new InvalidOperationException($"The store gave an unknown claim result: {claim}.");
+        }
+    }
+
     private void Emit(IdempotencyEventType type, Ticket ticket) =>
         _onEvent(new IdempotencyEvent(type, ticket.Method, ticket.Path, ticket.StoreKey, Stopwatch.GetElapsedTime(ticket.Started)));
 
@@ -397,4 +406,21 @@ public sealed class IdempotencyEngine
         };
         (warning ? LogWarning : LogDebug)(logger, e.Name, e.Method, e.Path, e.StoreKey, e.Duration.TotalMilliseconds, advice, null);
     };
+
+    /// <summary>One request in <see cref="BeginAsync"/>, with its method in upper case and its start.</summary>
+    private readonly record struct Call(IdempotencyEngine Engine, EngineRequest Request, string Method, long Started)
+    {
+        /// <summary>Whether the endpoint or the <c>Required</c> option requires a key.</summary>
+        public bool RequiresKey() => Request.EndpointRequiresKey || Engine._required.IsRequired(Request.Path, Method);
+
+        public void Emit(IdempotencyEventType type, string? key = null) =>
+            Engine._onEvent(new IdempotencyEvent(type, Method, Request.Path, key, Stopwatch.GetElapsedTime(Started)));
+
+        /// <summary>Reports the event, and answers with the problem.</summary>
+        public Begin Refuse(ProblemName name, IdempotencyEventType type, string? key = null)
+        {
+            Emit(type, key);
+            return new Begin.Respond(IdempotencyProtocol.ProblemResponse(name));
+        }
+    }
 }

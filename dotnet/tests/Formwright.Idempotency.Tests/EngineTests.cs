@@ -101,7 +101,12 @@ public class EngineTests
         var reused = Assert.IsType<Begin.Respond>(await engine.BeginAsync(Request(body: [1, 2, 3]), Ct));
         Assert.Equal(422, reused.Response.Status);
         Assert.Equal(["claimed", "saved", "key-reused"], events.Select(e => e.Name));
-        Assert.True(events.All(e => e.StoreKey == proceed.Ticket.StoreKey && e.Method == "POST" && e.Path == "/orders"));
+        Assert.All(events, e =>
+        {
+            Assert.Equal(proceed.Ticket.StoreKey, e.StoreKey);
+            Assert.Equal("POST", e.Method);
+            Assert.Equal("/orders", e.Path);
+        });
     }
 
     [Fact]
@@ -229,6 +234,7 @@ public class EngineTests
     {
         var (engine, events, _) = Engine(o => o.Required = new[] { "/a", "/b" });
         await engine.BeginAsync(Request(path: "/c", scope: "anonymous"), Ct);
+        await engine.BeginAsync(Request(path: "/b"), Ct);
         await engine.BeginAsync(Request(path: "/a", scope: "anonymous"), Ct);
         await engine.BeginAsync(Request(path: "/b", scope: "anonymous"), Ct);
         Assert.Equal("/a", Assert.Single(events, e => e.Type == IdempotencyEventType.AnonymousScope).Path);
