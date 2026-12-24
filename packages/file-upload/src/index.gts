@@ -65,6 +65,7 @@ function asArray(value: unknown): unknown[] {
 
 function matchesPattern(name: string, type: string, pattern: string): boolean {
   if (!pattern) return false
+  if (pattern === '*' || pattern === '*/*') return true
   if (pattern.startsWith('.')) return name.endsWith(pattern)
   if (pattern.endsWith('/*')) return type.startsWith(pattern.slice(0, -1))
   return type === pattern
