@@ -1,4 +1,5 @@
 import { isNumber, isString } from '@sindresorhus/is'
+import { localDay } from './dates.ts'
 import { getDefaultLocale, registerDateLibrary, type DateLibrary } from 'ember-power-calendar/utils'
 
 /*
@@ -34,7 +35,7 @@ function add(date: Date, quantity: number, unit: string): Date {
       const day = d.getDate()
       d.setDate(1)
       d.setMonth(d.getMonth() + quantity)
-      d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()))
+      d.setDate(Math.min(day, localDay(d.getFullYear(), d.getMonth() + 1, 0).getDate()))
       break
     }
     case 'week':
@@ -61,26 +62,32 @@ function add(date: Date, quantity: number, unit: string): Date {
 function startOf(date: Date, unit: string): Date {
   switch (unitOf(unit)) {
     case 'year':
-      return new Date(date.getFullYear(), 0, 1)
+      return localDay(date.getFullYear(), 0, 1)
     case 'month':
-      return new Date(date.getFullYear(), date.getMonth(), 1)
+      return localDay(date.getFullYear(), date.getMonth(), 1)
     case 'week':
       return startOfWeek(startOf(date, 'day'), localeStartOfWeek(locale()))
     default:
-      return new Date(date.getFullYear(), date.getMonth(), date.getDate())
+      return localDay(date.getFullYear(), date.getMonth(), date.getDate())
   }
+}
+
+function endOfDay(date: Date): Date {
+  const d = new Date(date)
+  d.setHours(23, 59, 59, 999)
+  return d
 }
 
 function endOf(date: Date, unit: string): Date {
   switch (unitOf(unit)) {
     case 'year':
-      return new Date(date.getFullYear(), 11, 31, 23, 59, 59, 999)
+      return endOfDay(localDay(date.getFullYear(), 11, 31))
     case 'month':
-      return new Date(date.getFullYear(), date.getMonth() + 1, 0, 23, 59, 59, 999)
+      return endOfDay(localDay(date.getFullYear(), date.getMonth() + 1, 0))
     case 'week':
-      return endOf(endOfWeek(date, localeStartOfWeek(locale())), 'day')
+      return endOfDay(endOfWeek(date, localeStartOfWeek(locale())))
     default:
-      return new Date(date.getFullYear(), date.getMonth(), date.getDate(), 23, 59, 59, 999)
+      return endOfDay(date)
   }
 }
 

@@ -12,6 +12,22 @@ export interface DateRangeValue<V extends DateValue = DateValue> {
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})/
 
 /**
+ * A local day at midnight. The `Date` constructor reads the years 0 to 99 as 1900 to 1999; this
+ * does not. As there, a month or a day outside its limits goes into the next or previous one.
+ */
+export function localDay(year: number, month: number, day: number): Date {
+  const date = new Date(2000, 0, 1)
+  date.setFullYear(year, month, day)
+  return date
+}
+
+/** The day of an ISO match, or `undefined` for one that does not exist, such as February 30. */
+function existingDay([, year, month, day]: RegExpExecArray): Date | undefined {
+  const date = localDay(Number(year), Number(month) - 1, Number(day))
+  return date.getMonth() === Number(month) - 1 && date.getDate() === Number(day) ? date : undefined
+}
+
+/**
  * The calendar day a value stands for, as a local `Date` at midnight: from a `Date`, or from
  * a string starting with `YYYY-MM-DD` (the time, if any, is ignored). Anything else is
  * `undefined`.
@@ -20,19 +36,19 @@ export function toDate(value: unknown): Date | undefined {
   if (value instanceof Date) {
     return isNaN(+value)
       ? undefined
-      : new Date(value.getFullYear(), value.getMonth(), value.getDate())
+      : localDay(value.getFullYear(), value.getMonth(), value.getDate())
   }
   if (isString(value)) {
     const match = ISO_DATE.exec(value)
-    if (match) return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
+    if (match) return existingDay(match)
   }
   return undefined
 }
 
 /** A local `Date` as `YYYY-MM-DD`. */
 export function toIsoDate(date: Date): string {
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+  const pad = (n: number, length = 2) => String(n).padStart(length, '0')
+  return `${pad(date.getFullYear(), 4)}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
 }
 
 /** Both ends of a stored range, as dates. */
