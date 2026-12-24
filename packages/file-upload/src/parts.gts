@@ -105,6 +105,7 @@ interface UploadEntrySignature {
     upload: Upload
     kind: string
     size: string
+    locked: boolean
     hasRemoveIcon: boolean
     removeLabel: string
     uploadingLabel: string
@@ -124,18 +125,20 @@ export const UploadEntry: TOC<UploadEntrySignature> = <template>
     <span class="fw-file-name">{{@upload.file.name}}</span>
     {{#if @upload.failed}}
       <span class="fw-file-error" data-test-fw-upload-error>{{@upload.error}}</span>
-      <button
-        type="button"
-        class="fw-file-retry"
-        data-test-fw-retry={{@upload.file.name}}
-        {{on "click" @onRetry}}
-      ><ButtonIcon @role="file-retry" />{{@retryLabel}}</button>
-      <RemoveButton
-        @name={{@upload.file.name}}
-        @label={{@removeLabel}}
-        @hasIcon={{@hasRemoveIcon}}
-        @onClick={{@onDismiss}}
-      />
+      {{#unless @locked}}
+        <button
+          type="button"
+          class="fw-file-retry"
+          data-test-fw-retry={{@upload.file.name}}
+          {{on "click" @onRetry}}
+        ><ButtonIcon @role="file-retry" />{{@retryLabel}}</button>
+        <RemoveButton
+          @name={{@upload.file.name}}
+          @label={{@removeLabel}}
+          @hasIcon={{@hasRemoveIcon}}
+          @onClick={{@onDismiss}}
+        />
+      {{/unless}}
     {{else}}
       <span class="fw-file-size">{{@size}}</span>
       <progress

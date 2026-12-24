@@ -1,4 +1,4 @@
-import { isNumber } from '@sindresorhus/is'
+import { isNonEmptyString, isNumber } from '@sindresorhus/is'
 import Component from '@glimmer/component'
 import type Owner from '@ember/owner'
 import { tracked } from '@glimmer/tracking'
@@ -65,6 +65,7 @@ function asArray(value: unknown): unknown[] {
 
 function matchesPattern(name: string, type: string, pattern: string): boolean {
   if (!pattern) return false
+  if (pattern === '*' || pattern === '*/*') return true
   if (pattern.startsWith('.')) return name.endsWith(pattern)
   if (pattern.endsWith('/*')) return type.startsWith(pattern.slice(0, -1))
   return type === pattern
@@ -86,11 +87,14 @@ function kindOf(name: string): string {
 
 const UNITS = ['byte', 'kilobyte', 'megabyte', 'gigabyte'] as const
 
+/** The smallest size that shows as 1000 with one decimal, so it takes the next unit. */
+const NEXT_UNIT = 999.95
+
 /** A file size for people, in decimal units: "512 bytes", "1.5 kB", "2 MB". */
 export function formatSize(bytes: number, locale?: string): string {
   let size = bytes
   let unit = 0
-  while (size >= 1000 && unit < UNITS.length - 1) {
+  while (size >= NEXT_UNIT && unit < UNITS.length - 1) {
     size /= 1000
     unit++
   }
@@ -100,6 +104,13 @@ export function formatSize(bytes: number, locale?: string): string {
     unitDisplay: unit ? 'short' : 'long',
     maximumFractionDigits: unit ? 1 : 0,
   }).format(size)
+}
+
+/** What a failed upload says; `undefined` when the error has no text for people. */
+function errorText(error: unknown): string | undefined {
+  const text = error instanceof Error ? error.message : error
+  // ember-file-upload rejects with a `Response`, which has no message.
+  return isNonEmptyString(text) ? text : undefined
 }
 
 /**
@@ -174,6 +185,21 @@ export class FileUploadControl extends Component<FileUploadControlSignature> {
     return this.uploads.some(upload => !upload.failed)
   }
 
+  /** `data-uploading`: empty while an upload runs, else not there. */
+  get uploadingAttribute(): '' | undefined {
+    return this.isUploading ? '' : undefined
+  }
+
+  /** `aria-busy`: "true" while an upload runs, else not there. */
+  get ariaBusy(): 'true' | undefined {
+    return this.isUploading ? 'true' : undefined
+  }
+
+  /** `data-disabled` of the drop zone: empty in a disabled or readonly field, else not there. */
+  get disabledAttribute(): '' | undefined {
+    return this.locked ? '' : undefined
+  }
+
   /** What the field stores, as list items: name, size and a short type badge. */
   get items(): Item[] {
     return asArray(this.args.value).map(value => {
@@ -231,8 +257,15 @@ export class FileUploadControl extends Component<FileUploadControlSignature> {
       return
     }
     const fresh = files.map(file => new Upload(file))
+    if (!this.multiple) this.dropUploads()
     this.uploads = [...this.uploads, ...fresh]
     for (const entry of fresh) void this.send(entry, upload)
+  }
+
+  /** A single file field has one upload: a new choice replaces those that run or failed. */
+  private dropUploads(): void {
+    for (const entry of this.uploads) this.queue.remove(entry.file)
+    this.uploads = []
   }
 
   async send(entry: Upload, upload: UploadFn): Promise<void> {
@@ -240,17 +273,14 @@ export class FileUploadControl extends Component<FileUploadControlSignature> {
     entry.error = undefined
     try {
       const result = await upload(entry.file)
-      if (this.isDestroying) return
+      if (this.isDestroying || !this.uploads.includes(entry)) return
       this.uploads = this.uploads.filter(u => u !== entry)
       this.queue.remove(entry.file)
       this.store([result])
     } catch (error) {
       if (this.isDestroying) return
       entry.failed = true
-      entry.error =
-        error instanceof Error
-          ? error.message
-          : String(error ?? translate(this, messages.uploadFailed))
+      entry.error = errorText(error) ?? translate(this, messages.uploadFailed)
     }
   }
 
@@ -266,6 +296,7 @@ export class FileUploadControl extends Component<FileUploadControlSignature> {
   }
 
   retry = (entry: Upload): void => {
+    if (this.locked) return
     if (this.args.upload) void this.send(entry, this.args.upload)
   }
 
@@ -279,8 +310,8 @@ export class FileUploadControl extends Component<FileUploadControlSignature> {
       class={{this.controlClass}}
       data-test-fw-control={{@type}}
       data-fw-name={{@name}}
-      data-uploading={{if this.isUploading ""}}
-      aria-busy={{if this.isUploading "true"}}
+      data-uploading={{this.uploadingAttribute}}
+      aria-busy={{this.ariaBusy}}
       ...attributes
     >
       <FileDropzone
@@ -295,7 +326,7 @@ export class FileUploadControl extends Component<FileUploadControlSignature> {
         <div
           class="fw-dropzone-body"
           data-active={{if dropzone.active ""}}
-          data-disabled={{if this.locked ""}}
+          data-disabled={{this.disabledAttribute}}
         >
           <input
             id={{@id}}
@@ -346,6 +377,7 @@ export class FileUploadControl extends Component<FileUploadControlSignature> {
               @upload={{upload}}
               @kind={{this.kindOf upload.file.name}}
               @size={{this.sizeOf upload.file}}
+              @locked={{this.locked}}
               @hasRemoveIcon={{this.hasRemoveIcon}}
               @removeLabel={{this.removeLabel upload.file.name}}
               @uploadingLabel={{this.uploadingLabel upload.file.name}}
