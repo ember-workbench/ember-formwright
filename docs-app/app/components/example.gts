@@ -1,4 +1,5 @@
 import Component from '@glimmer/component'
+import type { TOC } from '@ember/component/template-only'
 import { tracked } from '@glimmer/tracking'
 import { on } from '@ember/modifier'
 import { Button, NativeSelect, Tabs, ToggleGroup } from '@ember-joinery/ember'
@@ -29,6 +30,25 @@ class Scheme extends Enum {
 
 const PRESETS = ['default', 'compact', 'rounded', 'brand'] as const
 const SCHEMES: Scheme[] = Scheme.values
+
+/** Shiki output for files in this repository: trusted. */
+const html = (markup: string) => htmlSafe(markup)
+
+/** The source of a tab, with its copy button. The `~` keep white space off the page. */
+const ExampleCode: TOC<{
+  Args: { markup: string; copied: boolean; onCopy: () => Promise<void> }
+}> = <template>
+  {{~#let @markup as |markup|~}}
+    <div class="example-code">
+      <Button @variant="outline" @size="xs" class="example-copy" {{on "click" @onCopy}}>{{if
+          @copied
+          "Copied ✓"
+          "Copy"
+        }}</Button>
+      {{html markup}}
+    </div>
+  {{~/let~}}
+</template>
 
 interface ExampleSignature {
   Element: HTMLElement
@@ -69,7 +89,6 @@ export class Example extends Component<ExampleSignature> {
       this.example.test ? highlight(this.example.test) : Promise.resolve(''),
     ])
     if (this.isDestroying) return
-    // Shiki output for files in this repository: trusted.
     this.sourceHtml = source
     this.testHtml = test
   }
@@ -86,7 +105,6 @@ export class Example extends Component<ExampleSignature> {
     return `example-${this.args.name}`
   }
 
-  html = (markup: string) => htmlSafe(markup)
   select = (value: string) => (this.tab = Tab.valueFor(value) ?? Tab.Preview)
   setPreset = (value: string) => (this.preset = PRESETS.find(p => p === value) ?? 'default')
   // A single toggle group gives '' when the pressed item is pressed again: keep the scheme.
@@ -170,26 +188,12 @@ export class Example extends Component<ExampleSignature> {
       </t.Content>
 
       <t.Content @value="template" class="example-panel">
-        <div class="example-code">
-          <Button @variant="outline" @size="xs" class="example-copy" {{on "click" this.copy}}>{{if
-              this.copied
-              "Copied ✓"
-              "Copy"
-            }}</Button>
-          {{this.html this.sourceHtml}}
-        </div>
+        <ExampleCode @markup={{this.sourceHtml}} @copied={{this.copied}} @onCopy={{this.copy}} />
       </t.Content>
 
       {{#if this.example.test}}
         <t.Content @value="test" class="example-panel">
-          <div class="example-code">
-            <Button @variant="outline" @size="xs" class="example-copy" {{on "click" this.copy}}>{{if
-                this.copied
-                "Copied ✓"
-                "Copy"
-              }}</Button>
-            {{this.html this.testHtml}}
-          </div>
+          <ExampleCode @markup={{this.testHtml}} @copied={{this.copied}} @onCopy={{this.copy}} />
         </t.Content>
       {{/if}}
     </Tabs>

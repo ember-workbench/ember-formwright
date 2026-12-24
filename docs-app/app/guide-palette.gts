@@ -35,38 +35,41 @@ const slug = (heading: string) =>
     .replace(/[^\p{L}\p{N} _-]/gu, '')
     .replace(/ /g, '-')
 
+/** A heading of a page, with the lines under it. */
+interface Section {
+  level: string
+  title: string
+  body: string[]
+}
+
+/** The h1, h2 and h3 sections of a page. The code in its fences is in none of them. */
+function sectionsOf(markdown: string): Section[] {
+  const sections: Section[] = []
+  let fenced = false
+  for (const line of markdown.split('\n')) {
+    const isFence = line.startsWith('```')
+    if (isFence) fenced = !fenced
+    if (fenced || isFence) continue
+    const heading = /^(#{1,3}) (.+)$/.exec(line)
+    if (heading) sections.push({ level: heading[1]!, title: plain(heading[2]!), body: [] })
+    else sections.at(-1)?.body.push(line)
+  }
+  return sections
+}
+
 /** The entries of one page: `path` is relative to app/templates (`search/postgres.md`). */
 export function entriesOf(path: string, markdown: string): GuideEntry[] {
   const url = `/${path}`
-  const entries: GuideEntry[] = []
-  let fenced = false
-  let body: string[] = []
   const seen = new Map<string, number>()
-  const flush = () => {
-    const last = entries.at(-1)
-    if (last) last.text = plain(body.join(' ')).slice(0, 300)
-    body = []
-  }
-  for (const line of markdown.split('\n')) {
-    if (line.startsWith('```')) fenced = !fenced
-    const heading = fenced ? null : /^(#{1,3}) (.+)$/.exec(line)
-    if (!heading) {
-      if (!fenced && !line.startsWith('```')) body.push(line)
-      continue
-    }
-    flush()
-    const title = plain(heading[2]!)
-    const page = entries[0]?.page ?? title
-    const h1 = heading[1] === '#'
+  return sectionsOf(markdown).map(({ level, title, body }, _index, [first]) => {
     // A page can repeat a heading: MiniSearch needs unique ids, and GitHub adds -1, -2.
     const base = slug(title)
     const count = seen.get(base) ?? 0
     seen.set(base, count + 1)
     const anchor = count ? `${base}-${count}` : base
-    entries.push({ id: h1 ? url : `${url}#${anchor}`, title, page, text: '' })
-  }
-  flush()
-  return entries
+    const id = level === '#' ? url : `${url}#${anchor}`
+    return { id, title, page: first!.title, text: plain(body.join(' ')).slice(0, 300) }
+  })
 }
 
 const loadGuide = loadOnce(async (): Promise<SearchProvider> => {

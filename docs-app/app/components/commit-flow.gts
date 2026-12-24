@@ -4,6 +4,13 @@ import { on } from '@ember/modifier'
 import { Enum, is } from '@real-enums/core'
 import { Button, ToggleGroup } from '@ember-joinery/ember'
 import { FormStatus } from '@ember-formwright/ember'
+import {
+  FlowDrawing,
+  FlowLanes,
+  FlowMachine,
+  type FlowLane,
+  type FlowUi,
+} from './commit-flow-parts.gts'
 
 /** A field in a form, or an inline field. */
 class Mode extends Enum {
@@ -306,8 +313,18 @@ const LANES: Record<LayerKey, { pending: string; saved: string }> = {
 
 const PLAY_EVERY_MS = 2200
 
-/** One item keyed by step, so its element is re-created (and re-animated) on every step. */
-const keyed = (key: string) => [key]
+/** The arrow from a lane to the next one, for the move of a step. The last lane has none. */
+function arrowOf(step: Step, lane: Lane, next: Lane | undefined): string | null {
+  if (next === undefined) return null
+  if (step.from === lane && step.to === next) return 'forward'
+  return step.to === lane && step.from === next ? 'back' : 'idle'
+}
+
+/** Commit and cancel close the inline editor; a badge shows which one was pressed. */
+function markOf(press: Press | undefined): string | null {
+  if (press?.isCommit) return '✓'
+  return press?.isCancel ? '✕' : null
+}
 
 /**
  * An animated walk through the form's state machine: what each step does to the value and to
@@ -348,7 +365,7 @@ export class CommitFlow extends Component {
     return `isDirty: ${status.isNotClean} · isValid: ${status.isNotInvalid} · isSubmitting: ${status.isSubmitting}`
   }
 
-  get lanes() {
+  get lanes(): FlowLane[] {
     const step = this.step
     const lanes: Lane[] = this.mode.isInline
       ? [Lane.Field, Lane.Draft, Lane.Pending, Lane.Saved]
@@ -358,25 +375,23 @@ export class CommitFlow extends Component {
       draft: 'Inline draft',
       ...LANES[this.layer.key],
     }
-    return lanes.map((lane, i) => {
-      const next = lanes[i + 1]
-      const forward = step.from === lane && step.to === next
-      const back = step.to === lane && step.from === next
-      return {
-        name: lane.value,
-        label: labels[lane.key],
-        // By default the "pending" lane is the model itself, so it always holds a value.
-        value:
-          this.layer.isDefault && lane.isPending
-            ? (step.values.pending ?? step.values.saved)
-            : step.values[lane.key],
-        active: step.from === lane || step.to === lane,
-        arrow: next === undefined ? null : forward ? 'forward' : back ? 'back' : 'idle',
-      }
-    })
+    return lanes.map((lane, i) => ({
+      name: lane.value,
+      label: labels[lane.key],
+      value: this.valueIn(lane),
+      active: step.from === lane || step.to === lane,
+      arrow: arrowOf(step, lane, lanes[i + 1]),
+    }))
   }
 
-  get ui() {
+  /** The value of a lane. By default the "pending" lane is the model, so it always has one. */
+  valueIn(lane: Lane): string | undefined {
+    const { values } = this.step
+    const value = values[lane.key]
+    return this.layer.isDefault && lane.isPending ? (value ?? values.saved) : value
+  }
+
+  get ui(): FlowUi {
     const { text, editing, typing, press, busy, error } = this.step.ui
     const inline = this.mode.isInline
     return {
@@ -389,8 +404,7 @@ export class CommitFlow extends Component {
       editing: !inline || Boolean(editing) || this.step.status.isInvalid,
       submit: press?.isSubmit ?? false,
       reset: press?.isReset ?? false,
-      // Commit and cancel close the inline editor; a badge shows which one was pressed.
-      pressed: press?.isCommit ? '✓' : press?.isCancel ? '✕' : null,
+      pressed: markOf(press),
     }
   }
 
@@ -521,77 +535,15 @@ export class CommitFlow extends Component {
         </ToggleGroup>
       </div>
 
-      {{! A drawing of the form's controls; the caption says the same thing in words. }}
-      <div class="flow-ui" aria-hidden="true">
-        <span class="flow-ui-label">Name</span>
-        {{#each (keyed this.key) key="@identity"}}
-          {{#if this.ui.editing}}
-            <span
-              class="flow-ui-input {{if this.ui.error 'is-invalid'}}"
-              data-test-flow-ui-input
-            ><span class={{if this.ui.typing "flow-typed"}}>{{this.ui.text}}</span></span>
-            {{#if this.ui.inline}}
-              <span class="flow-ui-button" data-test-flow-ui-commit>✓</span>
-              <span class="flow-ui-button" data-test-flow-ui-cancel>✕</span>
-            {{/if}}
-          {{else}}
-            <span class="flow-ui-display" data-test-flow-ui-display>{{this.ui.text}}</span>
-            {{#if this.ui.pressed}}
-              <span
-                class="flow-ui-button is-pressed"
-                data-test-flow-ui-pressed
-              >{{this.ui.pressed}}</span>
-            {{/if}}
-          {{/if}}
-          <span class="flow-ui-actions">
-            <span
-              class="flow-ui-button is-primary {{if this.ui.submit 'is-pressed'}}"
-              data-test-flow-ui-submit
-            >{{if this.ui.busy "Saving…" "Submit"}}</span>
-            <span
-              class="flow-ui-button {{if this.ui.reset 'is-pressed'}}"
-              data-test-flow-ui-reset
-            >Reset</span>
-          </span>
-          {{#if this.ui.error}}
-            <span class="flow-ui-error" data-test-flow-ui-error>{{this.ui.error}}</span>
-          {{/if}}
-        {{/each}}
-      </div>
+      <FlowDrawing @ui={{this.ui}} @stepKey={{this.key}} />
 
-      <div class="flow-machine">
-        <ol class="flow-states" aria-label="The form's status">
-          {{#each this.states as |state|}}
-            <li
-              class="flow-state is-{{state.status.value}}"
-              aria-current={{if state.current "step"}}
-              data-test-flow-state={{state.status.value}}
-            >{{state.label}}</li>
-          {{/each}}
-        </ol>
-        <code class="flow-status" data-test-flow-status>
-          f.state.status: '{{this.step.status.value}}' ·
-          {{this.flags}}
-        </code>
-      </div>
+      <FlowMachine
+        @states={{this.states}}
+        @status={{this.step.status.value}}
+        @flags={{this.flags}}
+      />
 
-      <ol class="flow-lanes" aria-label="Where the value is">
-        {{#each this.lanes as |lane|}}
-          <li class="flow-lane {{if lane.active 'is-active'}}" data-test-flow-lane={{lane.name}}>
-            <span class="flow-lane-label">{{lane.label}}</span>
-            {{#each (keyed this.key) key="@identity"}}
-              {{#if lane.value}}
-                <span class="flow-chip" data-test-flow-value>{{lane.value}}</span>
-              {{else}}
-                <span class="flow-empty">empty</span>
-              {{/if}}
-            {{/each}}
-          </li>
-          {{#if lane.arrow}}
-            <li class="flow-arrow is-{{lane.arrow}}" aria-hidden="true"></li>
-          {{/if}}
-        {{/each}}
-      </ol>
+      <FlowLanes @lanes={{this.lanes}} @stepKey={{this.key}} />
 
       <figcaption class="flow-caption" aria-live="polite" data-test-flow-caption>
         <strong>{{this.position}}.</strong>
