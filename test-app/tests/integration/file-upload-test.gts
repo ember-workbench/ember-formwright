@@ -147,7 +147,7 @@ module('Integration | file-upload', function (hooks) {
     assert.deepEqual(ui.resume.files, ['first.pdf'])
   })
 
-  test('dragging over the zone highlights it', async function () {
+  test('dragging over the zone highlights it', async function (assert) {
     const model = new Application()
     await render(
       <template>
@@ -160,6 +160,7 @@ module('Integration | file-upload', function (hooks) {
     await ui.resume.dragEnter(pdf('x.pdf'))
     await ui.resume.read('isDragging').should.be.true()
     await ui.resume.read('dropText').should.equal('Drop to add')
+    assert.dom('.fw-dropzone-body').doesNotHaveAttribute('data-disabled')
     await ui.resume.dragLeave()
     await ui.resume.read('isDragging').should.be.false()
   })
@@ -239,7 +240,7 @@ module('Integration | file-upload', function (hooks) {
       .hasProperty('value', 40)
     assert
       .dom('[data-test-fw-field="attachments"] [data-test-fw-control]')
-      .hasAttribute('data-uploading')
+      .hasAttribute('data-uploading', '')
       .hasAttribute('aria-busy', 'true')
     await a11yAudit()
 
@@ -256,6 +257,7 @@ module('Integration | file-upload', function (hooks) {
     assert
       .dom('[data-test-fw-field="attachments"] [data-test-fw-control]')
       .doesNotHaveAttribute('data-uploading')
+      .doesNotHaveAttribute('aria-busy')
   })
 
   test('a failed upload stores nothing, and can be retried or dismissed', async function (assert) {
@@ -342,6 +344,7 @@ module('Integration | file-upload', function (hooks) {
       assert.true(form.attachments.isDisabled)
       assert.true(form.attachments.input.disabled)
       assert.deepEqual(form.attachments.files, ['kept.pdf'])
+      assert.dom('.fw-dropzone-body', form.element).hasAttribute('data-disabled', '')
       await form.attachments.read('canRemove').should.be.false()
       await form.attachments.drop(pdf('dropped.pdf'))
       assert.deepEqual(form.attachments.files, ['kept.pdf'], 'a drop is ignored')

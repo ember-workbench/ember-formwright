@@ -185,6 +185,21 @@ export class FileUploadControl extends Component<FileUploadControlSignature> {
     return this.uploads.some(upload => !upload.failed)
   }
 
+  /** `data-uploading`: empty while an upload runs, else not there. */
+  get uploadingAttribute(): '' | undefined {
+    return this.isUploading ? '' : undefined
+  }
+
+  /** `aria-busy`: "true" while an upload runs, else not there. */
+  get ariaBusy(): 'true' | undefined {
+    return this.isUploading ? 'true' : undefined
+  }
+
+  /** `data-disabled` of the drop zone: empty in a disabled or readonly field, else not there. */
+  get disabledAttribute(): '' | undefined {
+    return this.locked ? '' : undefined
+  }
+
   /** What the field stores, as list items: name, size and a short type badge. */
   get items(): Item[] {
     return asArray(this.args.value).map(value => {
@@ -295,8 +310,8 @@ export class FileUploadControl extends Component<FileUploadControlSignature> {
       class={{this.controlClass}}
       data-test-fw-control={{@type}}
       data-fw-name={{@name}}
-      data-uploading={{if this.isUploading ""}}
-      aria-busy={{if this.isUploading "true"}}
+      data-uploading={{this.uploadingAttribute}}
+      aria-busy={{this.ariaBusy}}
       ...attributes
     >
       <FileDropzone
@@ -311,7 +326,7 @@ export class FileUploadControl extends Component<FileUploadControlSignature> {
         <div
           class="fw-dropzone-body"
           data-active={{if dropzone.active ""}}
-          data-disabled={{if this.locked ""}}
+          data-disabled={{this.disabledAttribute}}
         >
           <input
             id={{@id}}
