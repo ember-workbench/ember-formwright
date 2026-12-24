@@ -395,7 +395,10 @@ export default class Field<
   }
 
   onKeydown = (event: KeyboardEvent) => {
-    if (!this.requiresConfirm) return
+    // While an input method is open, Enter and Escape belong to it.
+    if (!this.requiresConfirm || event.isComposing) return
+    // The browser clicks the focused ✓ or ✕.
+    if (event.key === 'Enter' && (event.target as Element).closest('.fw-confirm')) return
     if (event.key === 'Escape') this.cancel()
     if (event.key === 'Enter' && this.buffer && !(event.target instanceof HTMLTextAreaElement)) {
       event.preventDefault()
