@@ -173,15 +173,20 @@ function localeStartOfWeek(name: string): number {
   return 0
 }
 
+/** How many days `weekday` is after `start`: 0 to 6. Reads a `start` of 7 as Sunday. */
+function daysAfter(start: number, weekday: number): number {
+  return (((weekday - start) % 7) + 7) % 7
+}
+
 function startOfWeek(day: Date, start: number): Date {
   const d = new Date(day)
-  while (d.getDay() !== start) d.setDate(d.getDate() - 1)
+  d.setDate(d.getDate() - daysAfter(start, d.getDay()))
   return d
 }
 
 function endOfWeek(day: Date, start: number): Date {
   const d = new Date(day)
-  while (d.getDay() !== (start + 6) % 7) d.setDate(d.getDate() + 1)
+  d.setDate(d.getDate() + 6 - daysAfter(start, d.getDay()))
   return d
 }
 
