@@ -1,9 +1,16 @@
 import { module, test } from 'qunit'
-import { RadioHarness, testElement } from '@ember-formwright/test-support'
+import { FormHarness, RadioHarness, testElement } from '@ember-formwright/test-support'
 import { setupRenderingTest } from 'test-app/tests/helpers'
-import { render, settled } from '@ember/test-helpers'
+import {
+  render,
+  rerender,
+  settled,
+  triggerEvent,
+  triggerKeyEvent,
+  waitUntil,
+} from '@ember/test-helpers'
 import { tracked } from '@glimmer/tracking'
-import { Form, type ErrorMap } from '@ember-formwright/ember'
+import { Form, runValidator, type ErrorMap } from '@ember-formwright/ember'
 import { TestForm } from 'test-app/tests/helpers/test-form'
 
 class User {
@@ -229,5 +236,117 @@ module('Integration | review fixes', function (hooks) {
     await ui.submit()
     await ui.reset()
     assert.strictEqual(holder.user.name, 'Grace')
+  })
+
+  test('swapping @model drops a pending value and the errors of the old model', async function (assert) {
+    const ada = new User('Ada')
+    const grace = new User('')
+    const holder = new Holder(ada)
+    const validator = (user: User): ErrorMap =>
+      user.name.length < 5 ? { name: [`${user.name} is too short`] } : {}
+
+    await render(
+      <template>
+        <Form @model={{holder.user}} @requireConfirm={{true}} @validator={{validator}} as |f|>
+          <f.Field @for="name" @label="Name" />
+          <f.Submit />
+        </Form>
+      </template>,
+    )
+
+    await ui.submit()
+    assert.deepEqual(ui.name.errors, ['Ada is too short'])
+    await ui.name.fillIn('Pending')
+    holder.user = grace
+    await settled()
+    assert.strictEqual(ui.name.value, '', 'the field shows the new model')
+    assert.deepEqual(ui.name.errors, [])
+    await testElement('fw-commit').should.be.absent()
+    assert.strictEqual(ui.status, 'clean')
+    assert.strictEqual(grace.name, '')
+    assert.strictEqual(ada.name, 'Ada')
+
+    await ui.name.fillIn('Hopper')
+    await ui.name.commit()
+    assert.strictEqual(grace.name, 'Hopper')
+  })
+
+  test('a validation that ends after a swap of @model shows no errors', async function (assert) {
+    const holder = new Holder(new User('Ada'))
+    let finish: ((errors: ErrorMap) => void) | undefined
+    const validator = () => new Promise<ErrorMap>(resolve => (finish = resolve))
+
+    await render(
+      <template>
+        <Form @model={{holder.user}} @validator={{validator}} as |f|>
+          <f.Field @for="name" @label="Name" />
+          <f.Submit />
+        </Form>
+      </template>,
+    )
+
+    const submitted = ui.submit()
+    await waitUntil(() => finish)
+    holder.user = new User('Grace')
+    await rerender()
+    finish!({ name: ['Ada is wrong'] })
+    await submitted
+    assert.deepEqual(ui.name.errors, [])
+  })
+
+  test('Enter on the cancel button cancels, and Enter in an input method does not commit', async function (assert) {
+    const user = new User('Ada')
+    await render(
+      <template>
+        <Form @model={{user}} @requireConfirm={{true}} as |f|>
+          <f.Field @for="name" @label="Name" />
+        </Form>
+      </template>,
+    )
+
+    await ui.name.fillIn('Grace')
+    const cancel = ui.name.element.querySelector('[data-test-fw-cancel]')!
+    await triggerKeyEvent(cancel, 'keydown', 'Enter')
+    assert.strictEqual(user.name, 'Ada', 'the browser clicks the button; the field does not commit')
+    await triggerEvent(ui.name.control, 'keydown', { key: 'Enter', isComposing: true })
+    assert.strictEqual(user.name, 'Ada', 'Enter chooses a word of the input method')
+    await triggerEvent(ui.name.control, 'keydown', { key: 'Escape', isComposing: true })
+    assert.strictEqual(ui.name.value, 'Grace', 'Escape closes the input method')
+    await triggerKeyEvent(ui.name.control, 'keydown', 'Enter')
+    assert.strictEqual(user.name, 'Grace')
+  })
+
+  test('a function validator can give its paths in brackets', async function (assert) {
+    const user = new User('Ada')
+    const errors: ErrorMap = { ' name ': ['One'], name: ['Two'], 'tags[0]': ['Three'] }
+    assert.deepEqual(await runValidator<any>(() => errors, user), {
+      name: ['One', 'Two'],
+      'tags.0': ['Three'],
+    })
+  })
+
+  test('a path can have the name of a member of Object', async function (assert) {
+    const model = { constructor: 'Ferrari', valueOf: 'x' } as unknown as Record<string, unknown>
+    const validator = {
+      '~standard': {
+        version: 1 as const,
+        vendor: 'test',
+        validate: () => ({ issues: [{ message: 'No', path: ['constructor'] }] }),
+      },
+    }
+    const car = new FormHarness()
+    await render(
+      <template>
+        <Form @model={{model}} @validator={{validator}} as |f|>
+          <f.Field @for="constructor" @label="Constructor" />
+          <f.Field @for="valueOf" @label="Value of" />
+          <f.Submit />
+        </Form>
+      </template>,
+    )
+    assert.dom('[data-test-fw-error]').doesNotExist()
+    await car.submit()
+    assert.dom('[data-test-fw-field="constructor"] [data-test-fw-error]').hasText('No')
+    assert.dom('[data-test-fw-error]').exists({ count: 1 })
   })
 })

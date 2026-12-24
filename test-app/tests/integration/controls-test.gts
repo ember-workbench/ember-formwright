@@ -1,7 +1,7 @@
 import { module, test } from 'qunit'
 import { FieldHarness, FormHarness } from '@ember-formwright/test-support'
 import { setupRenderingTest } from 'test-app/tests/helpers'
-import { render, blur } from '@ember/test-helpers'
+import { render, blur, fillIn, focus } from '@ember/test-helpers'
 import Component from '@glimmer/component'
 import type { TOC } from '@ember/component/template-only'
 import { on } from '@ember/modifier'
@@ -350,5 +350,33 @@ module('Integration | controls', function (hooks) {
 
   test('an unknown control name throws a helpful error', function (assert) {
     assert.throws(() => lookupControl('nope'), /Unknown Formwright control "nope"/)
+  })
+
+  test('currency reads the digits and the minus sign of the locale', async function (assert) {
+    const model: { price: number | null } = { price: -5 }
+    const state = new (class {
+      locale = 'sv-SE'
+    })()
+
+    for (const locale of ['sv-SE', 'ar-EG', 'fa-IR', 'en-US']) {
+      state.locale = locale
+      model.price = -5
+      await render(
+        <template>
+          <Form @model={{model}} as |f|>
+            <f.Field @for="price" @control="currency" @label="Price" @locale={{state.locale}} />
+          </Form>
+        </template>,
+      )
+      const input = ui.price.control as HTMLInputElement
+      await focus(input)
+      // The user adds a digit to the text that the control shows.
+      const two = new Intl.NumberFormat(locale).format(2)
+      const separator = new Intl.NumberFormat(locale).format(1.5).charAt(1)
+      await fillIn(input, `${input.value}${two}${separator}${two}`)
+      assert.strictEqual(model.price, -52.2, locale)
+      await fillIn(input, '-7')
+      assert.strictEqual(model.price, -7, `${locale}: the digits of the keyboard`)
+    }
   })
 })
