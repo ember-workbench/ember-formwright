@@ -412,16 +412,7 @@ export default class SchemaFields extends Component<SchemaFieldsSignature> {
   isKind = (field: FieldDescriptor, kind: FieldDescriptor['kind']): boolean => field.kind === kind
 
   /** A new item for a list: the defaults of its fields. */
-  addFor = (field: FieldDescriptor) => () => {
-    const item: Record<string, unknown> = {}
-    for (const child of field.fields ?? []) {
-      const value = child.schema['default']
-      if (child.kind === 'list') item[child.key] = []
-      else if (child.kind === 'object') item[child.key] = {}
-      else if (value !== undefined) item[child.key] = value
-    }
-    return item
-  }
+  addFor = (field: FieldDescriptor) => () => defaultsOf(field.fields ?? [])
 
   <template>
     {{yield (hash Field=(component Override overrides=this.overrides))}}
