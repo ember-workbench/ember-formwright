@@ -54,7 +54,8 @@
     "build": "rollup --config",
     "start": "rollup --config --watch",
     "typecheck": "ember-tsc --noEmit",
-    "prepack": "rollup --config"
+    "prepack": "rollup --config",
+    "test": "node --test test/*.test.mjs"
   },
   "dependencies": {
     "@embroider/addon-shim": "^1.10.3",
