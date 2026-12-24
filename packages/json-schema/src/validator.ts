@@ -164,7 +164,11 @@ function limitOf(schema: unknown, unit: OutputUnit): unknown {
   return schemaAt(schema, location)
 }
 
-/** The issues of one unit: `required` and `dependentRequired` give one for each missing property. */
+/** `dependencies` is the draft-07 name. Its schemas have units of their own. */
+const isDependents = (keyword: string): boolean =>
+  keyword === 'dependentRequired' || keyword === 'dependencies'
+
+/** The issues of one unit: `required` and the dependents give one for each missing property. */
 function issuesOf(schema: unknown, value: unknown, unit: OutputUnit): JsonSchemaIssue[] {
   const at = pathOf(unit.instanceLocation)
   const limit = limitOf(schema, unit)
@@ -176,7 +180,7 @@ function issuesOf(schema: unknown, value: unknown, unit: OutputUnit): JsonSchema
       .filter((key): key is string => isString(key) && !present(key))
       .map(key => ({ keyword: 'required', path: [...at, key], limit, error: unit.error }))
   }
-  if (unit.keyword === 'dependentRequired' && isObject(limit)) {
+  if (isDependents(unit.keyword) && isObject(limit)) {
     return Object.entries(limit)
       .filter(([key]) => present(key))
       .flatMap(([, needed]) => (isArray(needed) ? needed : []))
