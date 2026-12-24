@@ -53,7 +53,7 @@ const ItemButton: TOC<ItemButtonSignature> = <template>
 
 interface AddSignature {
   Element: HTMLButtonElement
-  Args: { onClick: () => void; text: string }
+  Args: { onClick: () => void; text: string; disabled?: boolean }
   Blocks: { default: [] }
 }
 
@@ -61,6 +61,7 @@ interface AddSignature {
 const Add: TOC<AddSignature> = <template>
   <Button
     @onClick={{@onClick}}
+    @disabled={{@disabled}}
     @role="list-add"
     class="fw-list-add"
     data-test-fw-list-add
@@ -87,7 +88,7 @@ export interface ListItem<I extends object> {
   /** The position of the item, from 0. */
   index: number
   /** Removes this item. */
-  Remove: WithBoundArgs<typeof ItemButton, 'role' | 'label' | 'text' | 'onClick'>
+  Remove: WithBoundArgs<typeof ItemButton, 'role' | 'label' | 'text' | 'onClick' | 'disabled'>
   /** Moves this item one place up. Disabled on the first item. */
   MoveUp: WithBoundArgs<typeof ItemButton, 'role' | 'label' | 'text' | 'onClick' | 'disabled'>
   /** Moves this item one place down. Disabled on the last item. */
@@ -124,6 +125,7 @@ const Items: TOC<ItemsSignature> = <template>
             label=(@list.removeLabel index)
             text=@list.removeText
             onClick=(@list.removeAt index)
+            disabled=@list.locked
           )
           MoveUp=(component
             ItemButton
@@ -131,7 +133,7 @@ const Items: TOC<ItemsSignature> = <template>
             label=(@list.upLabel index)
             text="↑"
             onClick=(@list.upAt index)
-            disabled=(@list.isFirst index)
+            disabled=(@list.cannotMoveUp index)
           )
           MoveDown=(component
             ItemButton
@@ -139,7 +141,7 @@ const Items: TOC<ItemsSignature> = <template>
             label=(@list.downLabel index)
             text="↓"
             onClick=(@list.downAt index)
-            disabled=(@list.isLast index)
+            disabled=(@list.cannotMoveDown index)
           )
         )
       }}
@@ -163,7 +165,7 @@ export interface ListSignature<M extends object, P extends Path<M>> {
     default: [
       {
         Item: ComponentLike<{ Blocks: { default: [ListItem<ItemOf<PathValue<M, P>>>] } }>
-        Add: WithBoundArgs<typeof Add, 'onClick' | 'text'>
+        Add: WithBoundArgs<typeof Add, 'onClick' | 'text' | 'disabled'>
         Empty: WithBoundArgs<typeof Empty, 'isEmpty'>
         Errors: WithBoundArgs<typeof Errors, 'errors'>
         items: readonly ItemOf<PathValue<M, P>>[]
@@ -214,6 +216,11 @@ export default class List<M extends object, P extends Path<M>> extends Component
     return this.items.length === 0
   }
 
+  /** The form is disabled or readonly: its items stay as they are. */
+  get locked(): boolean {
+    return this.args.form.disabled || this.args.form.readonly
+  }
+
   get errors(): string[] {
     return this.args.form.errorsFor(this.path as Path<M>)
   }
@@ -255,8 +262,8 @@ export default class List<M extends object, P extends Path<M>> extends Component
   }
 
   itemName = (index: number): string => `${this.path}.${index}`
-  isFirst = (index: number): boolean => index === 0
-  isLast = (index: number): boolean => index === this.items.length - 1
+  cannotMoveUp = (index: number): boolean => this.locked || index === 0
+  cannotMoveDown = (index: number): boolean => this.locked || index === this.items.length - 1
   removeAt = (index: number) => () => this.remove(index)
   upAt = (index: number) => () => this.move(index, -1)
   downAt = (index: number) => () => this.move(index, 1)
@@ -295,7 +302,7 @@ export default class List<M extends object, P extends Path<M>> extends Component
         {{yield
           (hash
             Item=(component Items list=this)
-            Add=(component Add onClick=this.add text=this.addText)
+            Add=(component Add onClick=this.add text=this.addText disabled=this.locked)
             Empty=(component Empty isEmpty=this.isEmpty)
             Errors=(component Errors errors=this.errors)
             items=this.items
@@ -307,7 +314,7 @@ export default class List<M extends object, P extends Path<M>> extends Component
         {{yield
           (hash
             Item=(component Items list=this)
-            Add=(component Add onClick=this.add text=this.addText)
+            Add=(component Add onClick=this.add text=this.addText disabled=this.locked)
             Empty=(component Empty isEmpty=this.isEmpty)
             Errors=(component Errors errors=this.errors)
             items=this.items
