@@ -220,6 +220,10 @@ export default class Form<M extends object = object>
     return this.validated?.model === this.model ? this.validated.errors : noErrors()
   }
 
+  set errors(errors: ErrorMap<M>) {
+    this.validated = { model: this.model, errors }
+  }
+
   get name(): string {
     return this.args.name ?? 'form'
   }

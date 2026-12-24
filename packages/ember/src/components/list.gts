@@ -262,8 +262,10 @@ export default class List<M extends object, P extends Path<M>> extends Component
   }
 
   itemName = (index: number): string => `${this.path}.${index}`
-  cannotMoveUp = (index: number): boolean => this.locked || index === 0
-  cannotMoveDown = (index: number): boolean => this.locked || index === this.items.length - 1
+  isFirst = (index: number): boolean => index === 0
+  isLast = (index: number): boolean => index === this.items.length - 1
+  cannotMoveUp = (index: number): boolean => this.locked || this.isFirst(index)
+  cannotMoveDown = (index: number): boolean => this.locked || this.isLast(index)
   removeAt = (index: number) => () => this.remove(index)
   upAt = (index: number) => () => this.move(index, -1)
   downAt = (index: number) => () => this.move(index, 1)
