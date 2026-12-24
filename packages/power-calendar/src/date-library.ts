@@ -141,6 +141,7 @@ function formatDate(date: Date, format: string, locale_: string | null = null): 
 }
 
 const DURATION_UNITS: Record<string, number> = {
+  y: 365 * DAY_MS,
   w: 7 * DAY_MS,
   d: DAY_MS,
   h: 3_600_000,
@@ -148,12 +149,18 @@ const DURATION_UNITS: Record<string, number> = {
   s: 1000,
 }
 
+/** The milliseconds of a unit name, by its first letter; 'month' and 'minute' share one. */
+function durationUnit(name: string): number {
+  if (/^mo/i.test(name)) return 30 * DAY_MS
+  return DURATION_UNITS[name.charAt(0)] ?? DAY_MS
+}
+
 function normalizeDuration(value: unknown): number | null | undefined {
   if (value === null) return null
   if (isNumber(value)) return value
   if (isString(value)) {
     const [, quantity = '', unit = 'd'] = value.match(/(\d+)\s*([a-z]*)/i) ?? []
-    return parseInt(quantity, 10) * (DURATION_UNITS[unit.charAt(0)] ?? DAY_MS)
+    return parseInt(quantity, 10) * durationUnit(unit)
   }
   return undefined
 }
