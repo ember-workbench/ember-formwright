@@ -28,8 +28,7 @@ function add(date: Date, quantity: number, unit: string): Date {
   const d = new Date(date)
   switch (unitOf(unit)) {
     case 'year':
-      d.setFullYear(d.getFullYear() + quantity)
-      break
+      return add(date, 12 * quantity, 'month')
     case 'month': {
       // Clamp to the target month's last day, as moment and luxon do (Jan 31 + 1 month = Feb 28).
       const day = d.getDate()
