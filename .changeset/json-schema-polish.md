@@ -4,8 +4,8 @@
 
 Fixes for schema forms and for `jsonSchema()`:
 
-- A list item, a branch or a condition with an object or a list that the model does not have no
-  longer stops the page: the model gets an empty value.
+- A list item, a branch or a condition can have an object or a list that the model does not have:
+  the model gets an empty value. Before, the render threw an error.
 - A `$ref` to `$defs` works inside an `if`, a `oneOf` branch and a rule.
 - A condition on a value of a nested object follows that value.
 - A new list item gets the defaults of its fields, at each level, as its own copy. The form does
