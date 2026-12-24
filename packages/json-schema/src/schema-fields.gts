@@ -21,7 +21,7 @@ import {
   type FieldLogic,
 } from './fields.ts'
 import { messages } from './messages.ts'
-import { fillContainers } from './model.ts'
+import { defaultsOf, fillContainers } from './model.ts'
 
 /** A component of the yielded form whose args the schema decides at runtime. */
 type Loose = ComponentLike<{ Args: Record<string, unknown>; Blocks: { default: [any] } }>
@@ -344,12 +344,10 @@ export default class SchemaFields extends Component<SchemaFieldsSignature> {
     for (const key of watchedKeys(this.fields, this.logic)) get(model, key)
     for (const condition of this.logic?.conditions ?? []) watchTest(condition.test, model)
     for (const path of rulePaths(this.fields, this.logic)) get(root, path)
-    return activeFields(
-      this.fields,
-      this.logic,
-      this.args.form.state.model,
-      this.overrides.root.state.model,
-    )
+    const shown = activeFields(this.fields, this.logic, model, root)
+    // A list item, a branch or the logic can bring an object or a list that the model does not have.
+    fillContainers(model, shown)
+    return shown
   }
 
   /** The branch that the user picked, by path, for choices with no discriminator. */
@@ -360,7 +358,7 @@ export default class SchemaFields extends Component<SchemaFieldsSignature> {
     const branches = field.branches ?? []
     const value = this.modelOf(field.key)
     if (field.discriminator) {
-      const kind = value === undefined ? undefined : get(value as object, field.discriminator)
+      const kind = isObject(value) ? get(value, field.discriminator) : undefined
       return branches.find(b => b.value === kind)
     }
     return branches[this.branchIndex(field)]

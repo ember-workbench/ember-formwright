@@ -45,7 +45,7 @@ export function fillContainers(model: object, fields: readonly FieldDescriptor[]
     const record = model as Record<string, unknown>
     let value: unknown = record[field.key]
     if (value === undefined || value === null) {
-      value = startValue(field)
+      value = startValue(field) ?? emptyValue(field)
       // A plain write: on Ember 6, `set` here is a backtracking error, because it runs in a render.
       // shortcut: a template that showed the empty key before this write does not update.
       record[field.key] = value
