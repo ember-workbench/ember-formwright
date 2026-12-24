@@ -1,4 +1,4 @@
-import { isNumber } from '@sindresorhus/is'
+import { isNonEmptyString, isNumber } from '@sindresorhus/is'
 import Component from '@glimmer/component'
 import type Owner from '@ember/owner'
 import { tracked } from '@glimmer/tracking'
@@ -100,6 +100,13 @@ export function formatSize(bytes: number, locale?: string): string {
     unitDisplay: unit ? 'short' : 'long',
     maximumFractionDigits: unit ? 1 : 0,
   }).format(size)
+}
+
+/** What a failed upload says; `undefined` when the error has no text for people. */
+function errorText(error: unknown): string | undefined {
+  const text = error instanceof Error ? error.message : error
+  // ember-file-upload rejects with a `Response`, which has no message.
+  return isNonEmptyString(text) ? text : undefined
 }
 
 /**
@@ -247,10 +254,7 @@ export class FileUploadControl extends Component<FileUploadControlSignature> {
     } catch (error) {
       if (this.isDestroying) return
       entry.failed = true
-      entry.error =
-        error instanceof Error
-          ? error.message
-          : String(error ?? translate(this, messages.uploadFailed))
+      entry.error = errorText(error) ?? translate(this, messages.uploadFailed)
     }
   }
 
