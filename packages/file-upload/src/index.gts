@@ -86,11 +86,14 @@ function kindOf(name: string): string {
 
 const UNITS = ['byte', 'kilobyte', 'megabyte', 'gigabyte'] as const
 
+/** The smallest size that shows as 1000 with one decimal, so it takes the next unit. */
+const NEXT_UNIT = 999.95
+
 /** A file size for people, in decimal units: "512 bytes", "1.5 kB", "2 MB". */
 export function formatSize(bytes: number, locale?: string): string {
   let size = bytes
   let unit = 0
-  while (size >= 1000 && unit < UNITS.length - 1) {
+  while (size >= NEXT_UNIT && unit < UNITS.length - 1) {
     size /= 1000
     unit++
   }
