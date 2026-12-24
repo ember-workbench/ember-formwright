@@ -51,7 +51,8 @@ Give the control `@upload`. This function receives each file as ember-file-uploa
 `UploadFile`. It returns a promise of the value that the field stores, such as an id or a URL.
 Until the promise settles, the list shows the file with a progress bar (`file.progress`, which
 `file.upload(url)` updates). If the upload fails, the list marks the file as failed and shows
-the error's message. The field stores nothing for it, and the user can retry or remove it.
+the error's message. The field stores nothing for it, and the user can retry or remove it. In a
+`file` field, a new choice replaces an upload that still runs or that failed.
 
 ```ts
 const upload: UploadFn = async file => {

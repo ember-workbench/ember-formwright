@@ -242,8 +242,15 @@ export class FileUploadControl extends Component<FileUploadControlSignature> {
       return
     }
     const fresh = files.map(file => new Upload(file))
+    if (!this.multiple) this.dropUploads()
     this.uploads = [...this.uploads, ...fresh]
     for (const entry of fresh) void this.send(entry, upload)
+  }
+
+  /** A single file field has one upload: a new choice replaces those that run or failed. */
+  private dropUploads(): void {
+    for (const entry of this.uploads) this.queue.remove(entry.file)
+    this.uploads = []
   }
 
   async send(entry: Upload, upload: UploadFn): Promise<void> {
@@ -251,7 +258,7 @@ export class FileUploadControl extends Component<FileUploadControlSignature> {
     entry.error = undefined
     try {
       const result = await upload(entry.file)
-      if (this.isDestroying) return
+      if (this.isDestroying || !this.uploads.includes(entry)) return
       this.uploads = this.uploads.filter(u => u !== entry)
       this.queue.remove(entry.file)
       this.store([result])

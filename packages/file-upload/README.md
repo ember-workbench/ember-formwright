@@ -73,7 +73,8 @@ It also has `retry(name)`, `uploading`, `failed`, `rejected`, `input` and `dropz
   `aria-label`, so the zone's text doesn't join its name.
 - **`@accept`.** Applied by the picker, and by the drop zone, which names what it turned away.
 - **Uploads.** A file is in the value once its upload succeeds. A failed upload stores nothing
-  and shows the error's message with Retry and remove buttons. The form doesn't wait for
+  and shows the error's message with Retry and remove buttons. In a `file` field, a new choice
+  replaces an upload that still runs or that failed. The form doesn't wait for
   uploads on submit; the control has `data-uploading` and `aria-busy="true"` while any runs.
   Uploads aren't cancelled when the field is torn down; their results are dropped.
 - **Disabled and readonly.** Both disable the input, ignore drops and hide the Retry and remove
