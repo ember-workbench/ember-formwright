@@ -176,6 +176,20 @@ describe('daylight saving time', () => {
     assert.equal(lib.diff(new Date(2026, 2, 5), new Date(2026, 2, 12)), -7 * DAY)
   })
 
+  it('diff counts calendar days after a day that has no midnight', () => {
+    inZone('America/Santiago')
+    // The day of September 6 starts at 1:00, so the grid of the calendar goes on at 1:00.
+    const start = new Date(2026, 8, 3)
+    let inGrid = new Date(2026, 7, 31)
+    for (let days = -3; days <= 10; days++) {
+      assert.equal(lib.diff(inGrid, start) / DAY, days, toIsoDate(inGrid))
+      assert.equal(lib.diff(start, inGrid) / DAY, 0 - days, toIsoDate(inGrid))
+      inGrid = lib.add(inGrid, 1, 'day')
+    }
+    // The next month of the grid starts at midnight again.
+    assert.equal(lib.diff(new Date(2026, 9, 1), inGrid) / DAY, 17)
+  })
+
   it('isBetween by day has the last day of a range where midnight does not exist', () => {
     inZone('America/Santiago')
     // The day of September 6 starts at 1:00, so the grid of the calendar goes on at 1:00.

@@ -225,10 +225,12 @@ function isBetween(date: Date, start: Date, end: Date, unit?: string): boolean {
   return +from <= +date && +date <= +to
 }
 
-/** The milliseconds between two local times, as if each day had 24 hours. */
+/**
+ * The calendar days between two dates, in milliseconds of 24 hours each. It ignores the time of
+ * day: after a day with no midnight, the days of the calendar's grid start at 1:00.
+ */
 function diff(a: Date, b: Date): number {
-  const offset = a.getTimezoneOffset() - b.getTimezoneOffset()
-  return +a - +b - offset * 60_000
+  return Math.round((+startOf(a, 'day') - +startOf(b, 'day')) / DAY_MS) * DAY_MS
 }
 
 /**
