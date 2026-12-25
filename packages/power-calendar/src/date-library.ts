@@ -1,4 +1,5 @@
 import { isNumber, isString } from '@sindresorhus/is'
+import { localDay } from './dates.ts'
 import { getDefaultLocale, registerDateLibrary, type DateLibrary } from 'ember-power-calendar/utils'
 
 /*
@@ -24,31 +25,34 @@ function unitOf(unit: string): string {
   return unit.replace(/s$/, '')
 }
 
-function add(date: Date, quantity: number, unit: string): Date {
+/** Clamps to the target month's last day, as moment and luxon do (Jan 31 + 1 month = Feb 28). */
+function addMonths(date: Date, quantity: number): Date {
   const d = new Date(date)
-  switch (unitOf(unit)) {
-    case 'year':
-      d.setFullYear(d.getFullYear() + quantity)
-      break
-    case 'month': {
-      // Clamp to the target month's last day, as moment and luxon do (Jan 31 + 1 month = Feb 28).
-      const day = d.getDate()
-      d.setDate(1)
-      d.setMonth(d.getMonth() + quantity)
-      d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()))
-      break
-    }
-    case 'week':
-      d.setDate(d.getDate() + 7 * quantity)
-      break
-    case 'day':
-      d.setDate(d.getDate() + quantity)
-      break
+  const day = d.getDate()
+  d.setDate(1)
+  d.setMonth(d.getMonth() + quantity)
+  d.setDate(Math.min(day, localDay(d.getFullYear(), d.getMonth() + 1, 0).getDate()))
+  return d
+}
+
+function addDays(date: Date, quantity: number): Date {
+  const d = new Date(date)
+  d.setDate(d.getDate() + quantity)
+  return d
+}
+
+/** Any other unit is a number of milliseconds. */
+function addTime(date: Date, quantity: number, unit: string): Date {
+  const d = new Date(date)
+  switch (unit) {
     case 'hour':
       d.setHours(d.getHours() + quantity)
       break
     case 'minute':
       d.setMinutes(d.getMinutes() + quantity)
+      break
+    case 'second':
+      d.setTime(d.getTime() + 1000 * quantity)
       break
     default:
       d.setTime(d.getTime() + quantity)
@@ -56,29 +60,51 @@ function add(date: Date, quantity: number, unit: string): Date {
   return d
 }
 
+function add(date: Date, quantity: number, unit: string): Date {
+  const u = unitOf(unit)
+  switch (u) {
+    case 'year':
+      return addMonths(date, 12 * quantity)
+    case 'month':
+      return addMonths(date, quantity)
+    case 'week':
+      return addDays(date, 7 * quantity)
+    case 'day':
+      return addDays(date, quantity)
+    default:
+      return addTime(date, quantity, u)
+  }
+}
+
 function startOf(date: Date, unit: string): Date {
   switch (unitOf(unit)) {
     case 'year':
-      return new Date(date.getFullYear(), 0, 1)
+      return localDay(date.getFullYear(), 0, 1)
     case 'month':
-      return new Date(date.getFullYear(), date.getMonth(), 1)
+      return localDay(date.getFullYear(), date.getMonth(), 1)
     case 'week':
       return startOfWeek(startOf(date, 'day'), localeStartOfWeek(locale()))
     default:
-      return new Date(date.getFullYear(), date.getMonth(), date.getDate())
+      return localDay(date.getFullYear(), date.getMonth(), date.getDate())
   }
+}
+
+function endOfDay(date: Date): Date {
+  const d = new Date(date)
+  d.setHours(23, 59, 59, 999)
+  return d
 }
 
 function endOf(date: Date, unit: string): Date {
   switch (unitOf(unit)) {
     case 'year':
-      return new Date(date.getFullYear(), 11, 31, 23, 59, 59, 999)
+      return endOfDay(localDay(date.getFullYear(), 11, 31))
     case 'month':
-      return new Date(date.getFullYear(), date.getMonth() + 1, 0, 23, 59, 59, 999)
+      return endOfDay(localDay(date.getFullYear(), date.getMonth() + 1, 0))
     case 'week':
-      return endOf(endOfWeek(date, localeStartOfWeek(locale())), 'day')
+      return endOfDay(endOfWeek(date, localeStartOfWeek(locale())))
     default:
-      return new Date(date.getFullYear(), date.getMonth(), date.getDate(), 23, 59, 59, 999)
+      return endOfDay(date)
   }
 }
 
@@ -108,39 +134,35 @@ function weekdays(format: 'long' | 'short' | 'narrow'): string[] {
 
 const TOKENS = /YYYY|MMMM|MMM|MM|M|DD|D|dddd|ddd/g
 
+const pad = (n: number) => String(n).padStart(2, '0')
+
+function part(date: Date, locale_: string, options: Intl.DateTimeFormatOptions): string {
+  return new Intl.DateTimeFormat(locale_, options).format(date)
+}
+
+/** The text of each token that `TOKENS` finds. */
+const TOKEN_TEXT = new Map<string, (date: Date, locale_: string) => string>([
+  ['YYYY', date => String(date.getFullYear())],
+  ['MMMM', (date, locale_) => part(date, locale_, { month: 'long' })],
+  ['MMM', (date, locale_) => part(date, locale_, { month: 'short' })],
+  ['MM', date => pad(date.getMonth() + 1)],
+  ['M', date => String(date.getMonth() + 1)],
+  ['DD', date => pad(date.getDate())],
+  ['D', date => String(date.getDate())],
+  ['dddd', (date, locale_) => part(date, locale_, { weekday: 'long' })],
+  // `ddd` is compared with English names (`disabledDates` takes 'Sat', 'Sun', ...).
+  ['ddd', date => part(date, 'en-US', { weekday: 'short' })],
+])
+
 function formatDate(date: Date, format: string, locale_: string | null = null): string {
   const loc = locale_ ?? locale()
   // The nav title: let Intl order the month and year for the locale.
-  if (format === 'MMMM YYYY') {
-    return new Intl.DateTimeFormat(loc, { month: 'long', year: 'numeric' }).format(date)
-  }
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return format.replace(TOKENS, token => {
-    switch (token) {
-      case 'YYYY':
-        return String(date.getFullYear())
-      case 'MMMM':
-        return new Intl.DateTimeFormat(loc, { month: 'long' }).format(date)
-      case 'MMM':
-        return new Intl.DateTimeFormat(loc, { month: 'short' }).format(date)
-      case 'MM':
-        return pad(date.getMonth() + 1)
-      case 'M':
-        return String(date.getMonth() + 1)
-      case 'DD':
-        return pad(date.getDate())
-      case 'D':
-        return String(date.getDate())
-      case 'dddd':
-        return new Intl.DateTimeFormat(loc, { weekday: 'long' }).format(date)
-      default:
-        // `ddd` is compared with English names (`disabledDates` takes 'Sat', 'Sun', ...).
-        return new Intl.DateTimeFormat('en-US', { weekday: 'short' }).format(date)
-    }
-  })
+  if (format === 'MMMM YYYY') return part(date, loc, { month: 'long', year: 'numeric' })
+  return format.replace(TOKENS, token => TOKEN_TEXT.get(token)!(date, loc))
 }
 
 const DURATION_UNITS: Record<string, number> = {
+  y: 365 * DAY_MS,
   w: 7 * DAY_MS,
   d: DAY_MS,
   h: 3_600_000,
@@ -148,12 +170,18 @@ const DURATION_UNITS: Record<string, number> = {
   s: 1000,
 }
 
+/** The milliseconds of a unit name, by its first letter; 'month' and 'minute' share one. */
+function durationUnit(name: string): number {
+  if (/^mo/i.test(name)) return 30 * DAY_MS
+  return DURATION_UNITS[name.charAt(0)] ?? DAY_MS
+}
+
 function normalizeDuration(value: unknown): number | null | undefined {
   if (value === null) return null
   if (isNumber(value)) return value
   if (isString(value)) {
     const [, quantity = '', unit = 'd'] = value.match(/(\d+)\s*([a-z]*)/i) ?? []
-    return parseInt(quantity, 10) * (DURATION_UNITS[unit.charAt(0)] ?? DAY_MS)
+    return parseInt(quantity, 10) * durationUnit(unit)
   }
   return undefined
 }
@@ -173,16 +201,36 @@ function localeStartOfWeek(name: string): number {
   return 0
 }
 
+/** How many days `weekday` is after `start`: 0 to 6. Reads a `start` of 7 as Sunday. */
+function daysAfter(start: number, weekday: number): number {
+  return (((weekday - start) % 7) + 7) % 7
+}
+
 function startOfWeek(day: Date, start: number): Date {
   const d = new Date(day)
-  while (d.getDay() !== start) d.setDate(d.getDate() - 1)
+  d.setDate(d.getDate() - daysAfter(start, d.getDay()))
   return d
 }
 
 function endOfWeek(day: Date, start: number): Date {
   const d = new Date(day)
-  while (d.getDay() !== (start + 6) % 7) d.setDate(d.getDate() + 1)
+  d.setDate(d.getDate() + 6 - daysAfter(start, d.getDay()))
   return d
+}
+
+/** With a unit, the ends are the start of the first unit and the end of the last one. */
+function isBetween(date: Date, start: Date, end: Date, unit?: string): boolean {
+  const from = unit ? startOf(start, unit) : start
+  const to = unit ? endOf(end, unit) : end
+  return +from <= +date && +date <= +to
+}
+
+/**
+ * The calendar days between two dates, in milliseconds of 24 hours each. It ignores the time of
+ * day: after a day with no midnight, the days of the calendar's grid start at 1:00.
+ */
+function diff(a: Date, b: Date): number {
+  return Math.round((+startOf(a, 'day') - +startOf(b, 'day')) / DAY_MS) * DAY_MS
 }
 
 /**
@@ -202,8 +250,8 @@ export const nativeDateLibrary: DateLibrary = {
   isAfter: (a, b) => +a > +b,
   isBefore: (a, b) => +a < +b,
   isSame,
-  isBetween: (date, start, end) => +start <= +date && +date <= +end,
-  diff: (a, b) => +a - +b,
+  isBetween,
+  diff,
   normalizeDate: date => (date instanceof Date ? date : undefined),
   normalizeRangeActionValue: value => ({ date: value.date }),
   normalizeMultipleActionValue: value => ({ date: value.date }),
