@@ -68,7 +68,12 @@ jobs:
           for pkg in packages/*/; do
             git cat-file -e "$tag:${pkg%/}" 2>/dev/null || rm -rf "$pkg"
           done
-          git checkout "$tag" -- ':(glob)packages/*/src/**'
+          # Remove src first: a file that is new since the release does not match the old files.
+          for src in packages/*/src; do
+            git cat-file -e "$tag:$src" 2>/dev/null || continue
+            rm -rf "$src"
+            git checkout "$tag" -- "$src"
+          done
           # A file that a released package got after the tag would build against the sources of
           # the tag, and fail. Remove it, so each released package is as it was at the tag.
           for pkg in $(git ls-tree -d --name-only "$tag" packages/); do
