@@ -1,8 +1,8 @@
 import { isArray, isPlainObject } from '@sindresorhus/is'
 import type { FieldDescriptor } from './fields.ts'
 
-/** A copy of a `default`, at each level: the form edits the copy, not the schema. */
-function copyOf(value: unknown): unknown {
+/** A copy of a plain value, at each level, as of a `default`: the form edits the copy. */
+export function copyOf(value: unknown): unknown {
   if (isArray(value)) return value.map(item => copyOf(item))
   if (!isPlainObject(value)) return value
   return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, copyOf(item)]))

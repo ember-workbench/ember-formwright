@@ -1,7 +1,14 @@
 import { module, test } from 'qunit'
 import { setupRenderingTest } from 'test-app/tests/helpers'
 import { render } from '@ember/test-helpers'
-import { SchemaForm, activeFields, fieldsOf, logicOf } from '@ember-formwright/json-schema'
+import {
+  SchemaForm,
+  activeFields,
+  fieldsOf,
+  jsonSchema,
+  logicOf,
+  matches,
+} from '@ember-formwright/json-schema'
 import { FieldHarness, SchemaFormHarness, testElement } from '@ember-formwright/test-support'
 
 const address = {
@@ -258,5 +265,89 @@ module('Integration | SchemaForm logic', function (hooks) {
     assert.strictEqual(model['box'].width, 7, 'an object that the logic adds')
     await ui.list('more').add()
     assert.deepEqual(model['more'], [{ size: { width: 1 } }], 'a list that the logic adds')
+  })
+
+  test('a condition on a nested value with a $ref follows that value', async function (assert) {
+    const schema = {
+      type: 'object',
+      $defs: { American: { properties: { country: { const: 'US' } }, required: ['country'] } },
+      properties: {
+        address: { type: 'object', properties: { country: { enum: ['US', 'CA'] } } },
+        taxId: { type: 'string' },
+      },
+      if: { properties: { address: { $ref: '#/$defs/American' } } },
+      then: { required: ['taxId'] },
+    }
+    const model = { address: { country: 'CA' } }
+    await render(<template><SchemaForm @schema={{schema}} @model={{model}} /></template>)
+
+    assert.false(isRequired('taxId'))
+    await new SchemaFormHarness().field('address.country').select('US')
+    assert.true(isRequired('taxId'))
+  })
+
+  test('a schema with an $id and definitions validates after the conditions run', async function (assert) {
+    const schema = {
+      $id: 'https://example.com/order.json',
+      $defs: {
+        Zip: { type: 'string', minLength: 5 },
+        Address: { type: 'object', properties: { zip: { $ref: '#/$defs/Zip' } } },
+      },
+      type: 'object',
+      properties: { country: { type: 'string' }, address: { $ref: '#/$defs/Address' } },
+      if: { properties: { country: { const: 'US' } } },
+      then: { properties: { state: { type: 'string' } } },
+    }
+    const value = { country: 'US', address: { zip: '1' } }
+    const fields = activeFields(fieldsOf(schema), logicOf(schema), value, value)
+    assert.deepEqual(
+      fields.map(f => f.key),
+      ['country', 'address', 'state'],
+    )
+    const result = await jsonSchema(schema)['~standard'].validate(value)
+    assert.deepEqual(result.issues?.at(-1)?.path, ['address', 'zip'])
+  })
+
+  test('a rule keeps its own definitions', function (assert) {
+    const schema = {
+      type: 'object',
+      $defs: { Other: { type: 'string' } },
+      properties: { country: { type: 'string' }, state: { type: 'string' } },
+    }
+    const when = {
+      path: 'country',
+      schema: { $defs: { US: { const: 'US' } }, allOf: [{ $ref: '#/$defs/US' }] },
+    }
+    const hints = { state: { rule: { effect: 'show' as const, when } } }
+    const keys = (value: object) =>
+      activeFields(fieldsOf(schema, { hints }), undefined, value, value).map(f => f.key)
+    assert.deepEqual(keys({ country: 'US' }), ['country', 'state'])
+    assert.deepEqual(keys({ country: 'CA' }), ['country'])
+  })
+
+  test('a value picks its branch when a property next to the oneOf is missing', function (assert) {
+    const branch = (key: string) => ({
+      $id: `https://example.com/${key}.json`,
+      type: 'object',
+      properties: { [key]: { type: 'string' } },
+      required: [key],
+    })
+    const schema = {
+      type: 'object',
+      $defs: { Card: branch('card'), Bank: branch('iban') },
+      properties: {
+        payment: {
+          type: 'object',
+          properties: { amount: { type: 'number' } },
+          required: ['amount'],
+          oneOf: [{ $ref: '#/$defs/Card' }, { $ref: '#/$defs/Bank' }],
+        },
+      },
+    }
+    const [payment] = fieldsOf(schema)
+    assert.deepEqual(
+      payment!.branches!.map(b => matches(b.schema, { iban: 'DE1' })),
+      [false, true],
+    )
   })
 })

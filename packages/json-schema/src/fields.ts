@@ -2,6 +2,7 @@ import { isArray, isNumber, isPlainObject, isString } from '@sindresorhus/is'
 import { Validator, type Schema } from '@cfworker/json-schema'
 import { isDevelopingApp, macroCondition } from '@embroider/macros'
 import { hasControl } from '@ember-formwright/ember'
+import { copyOf } from './model.ts'
 
 /** A JSON Schema object, as the walker reads it. */
 export type SchemaObject = Record<string, unknown>
@@ -323,9 +324,12 @@ interface Walk {
 /** The root of each schema that `matches` gets from the walk: a condition, a branch or a rule. */
 const roots = new WeakMap<object, SchemaObject>()
 
-/** A part of the schema to validate alone. It is a copy, so two roots can share the original. */
+/**
+ * A part of the schema to validate alone. It is a copy, so two roots can share the original. It has
+ * no `$id`: the definitions of the root can have the same one, and that is an error.
+ */
 function subschema(walk: Walk, part: SchemaObject): SchemaObject {
-  const copy = { ...part }
+  const { $id: _$id, id: _id, ...copy } = part
   roots.set(copy, walk.root)
   return copy
 }
@@ -535,7 +539,8 @@ function branchesOf(
     return {
       title: isString(own[index]!['title']) ? own[index]!['title'] : `Option ${index + 1}`,
       ...(discriminator ? { value: constOf(branch, discriminator) } : {}),
-      schema: subschema(walk, branch),
+      // Without the siblings: a missing sibling does not say that the value is for another branch.
+      schema: subschema(walk, own[index]!),
       fields,
       logic: logicFor(walk, branch, path),
     }
@@ -558,17 +563,29 @@ export function logicOf(schema: object, options: FieldsOfOptions = {}): FieldLog
 
 const validators = new WeakMap<object, Validator>()
 
-/** The definitions of the root schema: a `$ref` inside a part of the schema points to them. */
-function definitionsOf(schema: object): SchemaObject {
-  const { $defs, definitions } = roots.get(schema) ?? {}
-  return { ...($defs ? { $defs } : {}), ...(definitions ? { definitions } : {}) }
+/** A schema with the definitions of its root: a `$ref` inside a part points to them. */
+function withDefinitions(schema: SchemaObject): SchemaObject {
+  const root = roots.get(schema)
+  if (!root) return schema
+  const definitions = ['$defs', 'definitions'].filter(key => isObject(root[key]))
+  const merged = definitions.map(key => [key, mergeObject(root, schema, key)])
+  return { ...schema, ...Object.fromEntries(merged) }
+}
+
+/** The schema that a node inside a part points to with a local `$ref`, if it has one. */
+export function refIn(part: SchemaObject, node: SchemaObject): SchemaObject | undefined {
+  const ref = node['$ref']
+  return isString(ref) && ref.startsWith('#') ? at(withDefinitions(part), ref) : undefined
 }
 
 /** Whether a value matches a schema. Each schema gets one validator. */
 export function matches(schema: object, value: unknown): boolean {
   let validator = validators.get(schema)
   if (!validator) {
-    validator = new Validator({ ...schema, ...definitionsOf(schema) } as Schema, '2020-12', true)
+    // A copy at each level: the library writes the absolute URI of each `$ref` on the schema, and
+    // the validator of the form, which can have an `$id`, reads the same objects.
+    const own = copyOf(withDefinitions(schema as SchemaObject)) as Schema
+    validator = new Validator(own, '2020-12', true)
     validators.set(schema, validator)
   }
   return validator.validate(value).valid

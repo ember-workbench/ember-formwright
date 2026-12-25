@@ -15,10 +15,12 @@ import {
   logicOf,
   matches,
   pickControl,
+  refIn,
   type Branch,
   type FieldDescriptor,
   type FieldHints,
   type FieldLogic,
+  type SchemaObject,
 } from './fields.ts'
 import { messages } from './messages.ts'
 import { defaultsOf, fillContainers } from './model.ts'
@@ -144,12 +146,16 @@ function watchedKeys(fields: readonly FieldDescriptor[], logic?: FieldLogic): Se
 }
 
 /** Reads each value that a condition tests with `get`, also in nested objects. */
-function watchTest(test: unknown, value: unknown): void {
-  if (!isPlainObject(test) || !isObject(value)) return
-  const properties = isPlainObject(test['properties']) ? test['properties'] : {}
-  for (const [key, child] of Object.entries(properties)) watchTest(child, get(value, key))
-  for (const key of [test['required']].flat()) if (isString(key)) get(value, key)
-  for (const part of COMBINED.flatMap(keyword => test[keyword])) watchTest(part, value)
+function watchTest(condition: SchemaObject, value: unknown): void {
+  const watch = (test: unknown, value: unknown): void => {
+    if (!isPlainObject(test) || !isObject(value)) return
+    const properties = isPlainObject(test['properties']) ? test['properties'] : {}
+    for (const [key, child] of Object.entries(properties)) watch(child, get(value, key))
+    for (const key of [test['required']].flat()) if (isString(key)) get(value, key)
+    for (const part of COMBINED.flatMap(keyword => test[keyword])) watch(part, value)
+    watch(refIn(condition, test), value)
+  }
+  watch(condition, value)
 }
 
 /** The keywords that test the same value with more schemas. */
