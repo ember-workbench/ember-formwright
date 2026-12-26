@@ -1,6 +1,6 @@
 [project]
 name = "formwright-idempotency"
-version = "0.1.0"
+version = "4.5.0"
 description = "Idempotency-Key middleware for Django, FastAPI, Starlette and Flask, with memory, Redis and SQL stores. It follows the Formwright Idempotency Protocol."
 readme = "README.md"
 license = "MIT"
