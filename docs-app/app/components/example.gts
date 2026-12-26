@@ -101,6 +101,10 @@ export class Example extends Component<ExampleSignature> {
     return JSON.stringify(snapshot(this.model), null, 2)
   }
 
+  get schemeAttr() {
+    return this.scheme.isAuto ? undefined : this.scheme.value
+  }
+
   get id() {
     return `example-${this.args.name}`
   }
@@ -109,7 +113,6 @@ export class Example extends Component<ExampleSignature> {
   setPreset = (value: string) => (this.preset = PRESETS.find(p => p === value) ?? 'default')
   // A single toggle group gives '' when the pressed item is pressed again: keep the scheme.
   setScheme = (value: string) => (this.scheme = Scheme.valueFor(value) ?? this.scheme)
-  schemeAttr = () => (this.scheme.isAuto ? undefined : this.scheme.value)
 
   copy = async () => {
     const text = this.tab.isTest ? (this.example.test ?? '') : this.example.source
