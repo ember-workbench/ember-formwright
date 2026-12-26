@@ -59,4 +59,12 @@ public class RedisStoreTests : StoreSuite
         Assert.Equal(ssl, options.Ssl);
         Assert.Equal(database, options.DefaultDatabase);
     }
+
+    [Fact]
+    public void TheErrorForAnotherSchemeDoesNotShowThePassword()
+    {
+        var error = Assert.Throws<ArgumentException>(() => RedisUrls.ToConfigurationOptions("http://user:hunter2@cache.example.com"));
+        Assert.DoesNotContain("hunter2", error.Message, StringComparison.Ordinal);
+        Assert.Contains("http", error.Message, StringComparison.Ordinal);
+    }
 }

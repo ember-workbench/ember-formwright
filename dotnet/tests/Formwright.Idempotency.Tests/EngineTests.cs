@@ -92,6 +92,63 @@ public class EngineTests
     }
 
     [Fact]
+    public async Task ACompletedRecordWithAnotherFingerprintGivesKeyReusedWithItsStoreKey()
+    {
+        var (engine, events, _) = Engine();
+        var proceed = Assert.IsType<Begin.Proceed>(await engine.BeginAsync(Request(method: "post"), Ct));
+        Assert.Equal("POST", proceed.Ticket.Method);
+        await engine.FinishAsync(proceed.Ticket, Created(), Ct);
+        var reused = Assert.IsType<Begin.Respond>(await engine.BeginAsync(Request(body: [1, 2, 3]), Ct));
+        Assert.Equal(422, reused.Response.Status);
+        Assert.Equal(["claimed", "saved", "key-reused"], events.Select(e => e.Name));
+        Assert.All(events, e =>
+        {
+            Assert.Equal(proceed.Ticket.StoreKey, e.StoreKey);
+            Assert.Equal("POST", e.Method);
+            Assert.Equal("/orders", e.Path);
+        });
+    }
+
+    [Fact]
+    public async Task AMissingKeyOnARequiredRouteIsReportedWithNoStoreKeyAndNoRead()
+    {
+        var (engine, events, _) = Engine(o => o.Required = true);
+        var read = false;
+        Assert.IsType<Begin.Respond>(await engine.BeginAsync(Request(key: null, onRead: () => read = true), Ct));
+        Assert.False(read);
+        var missing = Assert.Single(events);
+        Assert.Equal("missing-key", missing.Name);
+        Assert.Null(missing.StoreKey);
+    }
+
+    [Fact]
+    public async Task ABodyAtTheLimitIsProtected()
+    {
+        var (engine, _, _) = Engine(o => o.MaxBodyBytes = Order.Length);
+        Assert.IsType<Begin.Proceed>(await engine.BeginAsync(Request(contentLength: Order.Length), Ct));
+    }
+
+    [Fact]
+    public async Task AnUnknownResultOfTheStoreIsAnError()
+    {
+        var engine = new IdempotencyEngine(new IdempotencyEngineOptions { Store = new UnknownStore() });
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => engine.BeginAsync(Request(), Ct));
+        Assert.Contains("unknown claim result", error.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>A store that gives no result of the protocol.</summary>
+    private sealed class UnknownStore : IIdempotencyStore
+    {
+        public Task<ClaimResult> ClaimAsync(string storeKey, string fingerprint, TimeSpan lockTimeout, CancellationToken cancellationToken = default) =>
+            Task.FromResult<ClaimResult>(null!);
+
+        public Task CompleteAsync(string storeKey, string token, SavedResponse response, TimeSpan ttl, CancellationToken cancellationToken = default) =>
+            Task.CompletedTask;
+
+        public Task ReleaseAsync(string storeKey, string token, CancellationToken cancellationToken = default) => Task.CompletedTask;
+    }
+
+    [Fact]
     public async Task TheRequiredOptionTakesABoolAListOrAFunction()
     {
         foreach (var required in new[] { true, (KeyRequirement)new[] { "/orders" }, KeyRequirement.When((path, method) => path == "/orders" && method == "POST") })
@@ -177,6 +234,7 @@ public class EngineTests
     {
         var (engine, events, _) = Engine(o => o.Required = new[] { "/a", "/b" });
         await engine.BeginAsync(Request(path: "/c", scope: "anonymous"), Ct);
+        await engine.BeginAsync(Request(path: "/b"), Ct);
         await engine.BeginAsync(Request(path: "/a", scope: "anonymous"), Ct);
         await engine.BeginAsync(Request(path: "/b", scope: "anonymous"), Ct);
         Assert.Equal("/a", Assert.Single(events, e => e.Type == IdempotencyEventType.AnonymousScope).Path);

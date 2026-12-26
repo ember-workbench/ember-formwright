@@ -151,7 +151,9 @@ public static class RedisUrls
     public static ConfigurationOptions ToConfigurationOptions(string url)
     {
         var uri = new Uri(url);
-        if (uri.Scheme is not ("redis" or "rediss")) throw new ArgumentException($"Not a Redis URL: {url}", nameof(url));
+        // The message has the scheme only: the URL can hold a password.
+        if (uri.Scheme is not ("redis" or "rediss"))
+            throw new ArgumentException($"Not a Redis URL: the scheme is {uri.Scheme}, not redis or rediss.", nameof(url));
         var options = new ConfigurationOptions { Ssl = uri.Scheme == "rediss" };
         options.EndPoints.Add(uri.Host, uri.Port > 0 ? uri.Port : 6379);
         if (uri.UserInfo.Length > 0)
