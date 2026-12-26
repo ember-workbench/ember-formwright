@@ -1,6 +1,6 @@
 {
   "name": "@ember-formwright/idempotency-conformance",
-  "version": "4.4.0",
+  "version": "4.5.0",
   "description": "The HTTP conformance suite of the Formwright idempotency middlewares: the cases, the reference app and the servers.d runner.",
   "keywords": [
     "idempotency",
