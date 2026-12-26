@@ -501,6 +501,29 @@ a {
   color: var(--fw-fg);
 }
 
+/* Its list is white in each scheme too. The list renders outside the example, at the end of the page. */
+.ember-power-select-dropdown.ember-basic-dropdown-content {
+  border-color: var(--fw-border);
+  background: var(--fw-bg);
+  color: var(--fw-fg);
+}
+
+.ember-power-select-dropdown .ember-power-select-search-input {
+  border: 1px solid var(--fw-border);
+  border-radius: 6px;
+  background: var(--fw-bg);
+  color: var(--fw-fg);
+}
+
+.ember-power-select-dropdown .ember-power-select-option[aria-selected='true'] {
+  background: color-mix(in srgb, var(--fw-fg) 10%, var(--fw-bg));
+}
+
+.ember-power-select-dropdown .ember-power-select-option[aria-current='true'] {
+  background: var(--fw-accent);
+  color: var(--fw-accent-fg);
+}
+
 /* The reset of Joinery takes the marks from each list in the example frame. */
 .example-preview .fw-rich-text-editor ul {
   list-style: disc;

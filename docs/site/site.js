@@ -5,6 +5,7 @@ for (const frame of document.querySelectorAll('iframe[data-site-demo]')) {
       const root = frame.contentDocument?.documentElement
       root?.setAttribute('data-fw-scheme', 'dark')
       root?.classList.add('dark')
+      frame.contentDocument?.body?.style.setProperty('background', '#232427')
     } catch {
       // The frame is of another origin: it keeps the scheme of the system.
     }
