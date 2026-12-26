@@ -204,7 +204,8 @@ and its tests keep Formwright's own theme.
 `docs/site/` is hand-written HTML, not generated; the live demo is `test-app/app`, built into
 `docs/site/demo/` by `pnpm demo:build`. When a change touches anything the site shows
 (packages, controls, arguments, an API used in a snippet), update `docs/site/` in the same PR.
-`docs/social-card.html` is the source of `docs/site/social-card.png`.
+When the headline changes, render the share image again:
+`node scripts/workbench-footer/card.mjs docs/site/index.html docs/site/social-card.png`.
 
 The plan is a skillsaw page in `docs/prd/`, with the knowledge base `docs/index.html` (see
 "Plans and decisions" in AGENTS.md). `pages.yml` copies them into `docs/` of the site, so the
