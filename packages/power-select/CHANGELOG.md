@@ -1,5 +1,13 @@
 # @ember-formwright/power-select
 
+## 4.5.0
+
+### Patch Changes
+
+- Updated dependencies [ada0b91]
+  - @ember-formwright/ember@4.5.0
+  - @ember-formwright/test-support@4.5.0
+
 ## 4.4.0
 
 ### Patch Changes
