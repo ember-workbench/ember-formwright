@@ -1,9 +1,8 @@
 import { PageNav } from 'kolay/components'
 import BasicDropdownWormhole from 'ember-basic-dropdown/components/basic-dropdown-wormhole'
+import WorkbenchHeader from 'docs-app/components/workbench-header'
 import WorkbenchFooter from 'docs-app/components/workbench-footer'
 import GuidePalette from 'docs-app/guide-palette'
-
-const LOGO = `${import.meta.env.BASE_URL}logo.svg`
 
 /** On phones the contents start collapsed, so the page isn't pushed below the fold. */
 const WIDE = typeof matchMedia === 'function' && matchMedia('(min-width: 861px)').matches
@@ -22,20 +21,8 @@ function title(name: string): string {
 }
 
 <template>
-  <header class="guide-header">
-    <a class="guide-brand" href="https://ember-workbench.dev/formwright/">
-      <img src={{LOGO}} alt="" width="26" height="26" />
-      <strong>Formwright</strong>
-      <span class="guide-tag">Guide</span>
-    </a>
-    <nav aria-label="Site">
-      <GuidePalette />
-      <a href="https://ember-workbench.dev/formwright/">Home</a>
-      <a href="https://ember-workbench.dev/formwright/demo/">Demo</a>
-      <a href="https://ember-workbench.dev/formwright/api/">API</a>
-      <a href="https://github.com/ember-workbench/ember-formwright">GitHub</a>
-    </nav>
-  </header>
+  <WorkbenchHeader />
+  <GuidePalette />
 
   <div class="guide-layout">
     <details class="guide-sidebar" open={{WIDE}}>

@@ -1,5 +1,6 @@
 {
   "slug": "ember-formwright",
+  "header": true,
   "links": [
     ["Guide", "guide/"],
     ["Stories", "stories/"],
@@ -21,6 +22,7 @@
     {
       "type": "gts",
       "file": "docs-app/app/components/workbench-footer.gts",
+      "header": "docs-app/app/components/workbench-header.gts",
       "base": "https://ember-workbench.dev/formwright/",
       "css": "docs-app/app/styles/workbench-footer.css"
     }

@@ -1,19 +1,10 @@
-/* The Formwright guide: same type and palette as the marketing site (docs/site/site.css). */
+/* The Formwright guide. workbench-guide.css, which loads after this file, gives the colours and the
+   type of the shared Workbench design. */
 :root {
-  --g-font: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --g-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --g-bg: #ffffff;
-  --g-surface: #f6f6fb;
-  --g-fg: #1b1d24;
-  --g-muted: #5d6475;
-  --g-border: #e3e4ec;
-  --g-accent: #4f46e5;
-  --g-accent-soft: rgb(79 70 229 / 0.1);
-  --g-coral: #e11d48;
-  --g-code-bg: #f7f7fa;
+  /* The light indigo of the Formwright logo, for the links of the guide. */
+  --wb-tool: #a9abf7;
   --g-gutter: 16px;
   --fw-font: 15px/1.5 var(--g-font);
-  color-scheme: light dark;
 
   /* The Joinery controls of the guide (tabs, toggles, buttons) take the guide's palette. */
   --background: var(--g-bg);
@@ -23,7 +14,7 @@
   --popover: var(--g-bg);
   --popover-foreground: var(--g-fg);
   --primary: var(--g-accent);
-  --primary-foreground: #ffffff;
+  --primary-foreground: #1b1c1e;
   --secondary: var(--g-surface);
   --secondary-foreground: var(--g-fg);
   --muted: var(--g-surface);
@@ -33,21 +24,6 @@
   --border: var(--g-border);
   --input: var(--g-border);
   --ring: var(--g-accent);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --g-bg: #0f1016;
-    --g-surface: #161822;
-    --g-fg: #e8eaf0;
-    --g-muted: #9aa1b1;
-    --g-border: #262a36;
-    --g-accent: #a5b4fc;
-    --g-accent-soft: rgb(165 180 252 / 0.12);
-    --g-coral: #fb7185;
-    --g-code-bg: #12141c;
-    --primary-foreground: #0f1016;
-  }
 }
 
 * {
@@ -65,113 +41,7 @@ a {
   color: var(--g-accent);
 }
 
-/* Anchor jumps land below the sticky header. */
-html {
-  scroll-padding-top: 5rem;
-}
-
-/* ---- header and layout --------------------------------------------------------------- */
-
-.guide-header {
-  position: sticky;
-  top: 0;
-  z-index: 5;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 0.7rem clamp(var(--g-gutter), 3vw, 2rem);
-  background: color-mix(in srgb, var(--g-bg) 85%, transparent);
-  backdrop-filter: blur(12px);
-  border-bottom: 1px solid var(--g-border);
-}
-
-.guide-brand {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  color: inherit;
-  text-decoration: none;
-}
-
-.guide-tag {
-  padding: 0.05rem 0.5rem;
-  border-radius: 999px;
-  background: var(--g-accent-soft);
-  color: var(--g-accent);
-  font-size: 0.75rem;
-  font-weight: 700;
-}
-
-.guide-header nav {
-  display: flex;
-  gap: 1.25rem;
-}
-
-.guide-header nav a {
-  color: var(--g-muted);
-  font-weight: 500;
-  text-decoration: none;
-}
-
-.guide-header nav a:hover {
-  color: var(--g-fg);
-}
-
-.guide-header nav {
-  align-items: center;
-}
-
-/* ---- the Scribe palette (guide-palette.gts) ------------------------------------------- */
-
-/* Joinery's tokens take the guide's colours, so the palette follows the light and dark guide. */
-:root {
-  --background: var(--g-bg);
-  --foreground: var(--g-fg);
-  --popover: var(--g-bg);
-  --popover-foreground: var(--g-fg);
-  --muted: var(--g-surface);
-  --muted-foreground: var(--g-muted);
-  --accent: var(--g-accent-soft);
-  --accent-foreground: var(--g-fg);
-  --primary: var(--g-accent);
-  --border: var(--g-border);
-  --input: var(--g-border);
-  --ring: var(--g-accent);
-}
-
-/* The header's backdrop-filter holds fixed children in its box: let the backdrop cover the page. */
-.guide-header:has(.scribe-palette-backdrop) {
-  backdrop-filter: none;
-}
-
-.guide-search {
-  gap: 0.75rem;
-  color: var(--g-muted);
-}
-
-.guide-search-keys {
-  display: inline-flex;
-  gap: 0.15rem;
-}
-
-/* A phone has no keyboard shortcut to show. */
-@media (max-width: 760px) {
-  .guide-search-keys,
-  .guide-search-more {
-    display: none;
-  }
-
-  .guide-header nav {
-    gap: 0.75rem;
-  }
-
-  /* Four links and the search button do not fit next to the brand: the links go below it. */
-  .guide-header,
-  .guide-header nav {
-    flex-wrap: wrap;
-  }
-}
+/* ---- layout -------------------------------------------------------------------------- */
 
 .guide-layout {
   display: grid;
@@ -243,12 +113,6 @@ html {
 .guide-main {
   min-width: 0;
   padding: 1.5rem 0 5rem;
-}
-
-/* The shared Ember Workbench footer (workbench-footer.css): the guide's accent and width. */
-.wb-footer {
-  --wb-accent: var(--g-accent);
-  --wb-max: calc(1240px - 4rem); /* .guide-layout, less its widest padding */
 }
 
 @media (max-width: 860px) {
@@ -385,6 +249,59 @@ html {
   color: var(--g-coral);
 }
 
+/* ---- the API reference (Kolay renders it) ---------------------------------------------- */
+
+/* Kolay puts each type at the right edge of a grid that grows with its depth. Here a name and its
+   type are on one line, and the parts of a type go below it, so the page keeps its width. */
+.guide-prose .typedoc__declaration {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  min-width: 0;
+}
+
+.guide-prose .typedoc__declaration > :is(.typedoc-rendered-comment, .typedoc__declaration-children),
+.guide-prose .typedoc__declaration > :has(.typedoc__declaration, .typedoc__declaration-children) {
+  flex: 1 0 100%;
+  min-width: 0;
+}
+
+.guide-prose .typedoc__declaration-type {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.guide-prose .typedoc__declaration-children {
+  margin: 0;
+  padding: 0 0 0 16px;
+}
+
+.guide-prose .typedoc__declaration-children li {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--g-border);
+}
+
+.guide-prose .typedoc__declaration-children li:last-child {
+  border-bottom: 0;
+}
+
+.guide-prose .typedoc-rendered-comment p {
+  margin: 0;
+  color: var(--g-muted);
+}
+
+.guide-prose .typedoc__declaration-name {
+  font-weight: 600;
+}
+
+.guide-prose :is(.typedoc__type-link, .typedoc__unknown__yield, .typedoc__intrinsic) {
+  border-color: var(--g-border);
+  border-radius: 5px;
+  font-family: var(--g-mono);
+  font-style: normal;
+}
+
 /* ---- callouts ------------------------------------------------------------------------ */
 
 .callout {
@@ -423,7 +340,6 @@ html {
   border-radius: 16px;
   overflow: hidden;
   background: var(--g-surface);
-  box-shadow: 0 18px 50px -30px rgb(79 70 229 / 0.45);
 }
 
 .example-bar {
@@ -551,6 +467,10 @@ html {
 .fw-preset-rounded {
   --fw-radius: 999px;
   --fw-field-gap: 1.4rem;
+  --fw-border: #55578a;
+}
+
+.fw-preset-rounded[data-fw-scheme='light'] {
   --fw-border: #c7c9f4;
 }
 
@@ -558,28 +478,67 @@ html {
   border-radius: 18px;
 }
 
+/* The guide is dark, so a preset is dark until the reader selects the light scheme. */
 .fw-preset-brand {
+  --fw-accent: #fb7185;
+  --fw-border-focus: #fb7185;
+  --fw-radius: 12px;
+  --fw-border: #5a2a37;
+  --fw-bg: #1c1216;
+}
+
+.fw-preset-brand[data-fw-scheme='light'] {
   --fw-accent: #e11d48;
   --fw-border-focus: #e11d48;
-  --fw-radius: 12px;
   --fw-border: #f5c2cf;
   --fw-bg: #fffafb;
 }
 
-.fw-preset-brand[data-fw-scheme='dark'] {
-  --fw-bg: #1c1216;
-  --fw-border: #5a2a37;
-  --fw-accent: #fb7185;
-  --fw-border-focus: #fb7185;
+/* Power Select gives a selected option a light grey chip in each scheme. */
+.example-preview .ember-power-select-multiple-option {
+  border-color: var(--fw-border);
+  background: color-mix(in srgb, var(--fw-fg) 10%, var(--fw-bg));
+  color: var(--fw-fg);
+}
+
+/* Its list is white in each scheme too. The list renders outside the example, at the end of the page. */
+.ember-power-select-dropdown.ember-basic-dropdown-content {
+  border-color: var(--fw-border);
+  background: var(--fw-bg);
+  color: var(--fw-fg);
+}
+
+.ember-power-select-dropdown .ember-power-select-search-input {
+  border: 1px solid var(--fw-border);
+  border-radius: 6px;
+  background: var(--fw-bg);
+  color: var(--fw-fg);
+}
+
+.ember-power-select-dropdown .ember-power-select-option[aria-selected='true'] {
+  background: color-mix(in srgb, var(--fw-fg) 10%, var(--fw-bg));
+}
+
+.ember-power-select-dropdown .ember-power-select-option[aria-current='true'] {
+  background: var(--fw-accent);
+  color: var(--fw-accent-fg);
+}
+
+/* The reset of Joinery takes the marks from each list in the example frame. */
+.example-preview .fw-rich-text-editor ul {
+  list-style: disc;
+}
+
+.example-preview .fw-rich-text-editor ol {
+  list-style: decimal;
 }
 
 /* ---- helpers the examples use for layout ----------------------------------------------- */
 
 .example-preview h4 {
   margin: 1.25rem 0 0.5rem;
-  font-size: 0.8rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 0.9rem;
+  font-weight: 600;
   color: var(--fw-muted);
 }
 

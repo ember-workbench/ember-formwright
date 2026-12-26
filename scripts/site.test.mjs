@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { describe, it } from 'node:test'
 
 const html = readFileSync(new URL('../docs/site/index.html', import.meta.url), 'utf8')
-const sections = [...html.matchAll(/<section id="([^"]+)">([\s\S]*?)<\/section>/g)]
+const sections = [...html.matchAll(/<section class="px scn" id="([^"]+)">([\s\S]*?)<\/section>/g)]
 
 describe('docs/site sections', () => {
   it('has sections', () => assert.ok(sections.length > 0))

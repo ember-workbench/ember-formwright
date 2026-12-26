@@ -2,7 +2,7 @@ import Route from '@ember/routing/route'
 import rehypeShikiFromHighlighter from '@shikijs/rehype/core'
 import { setupKolay } from 'kolay/setup'
 import type { Manifest } from 'kolay'
-import { highlighter, rehypeFenceLanguages } from '../highlight.ts'
+import { CODE_THEMES, highlighter, rehypeFenceLanguages } from '../highlight.ts'
 import { Example } from '../components/example.gts'
 import { CommitFlow } from '../components/commit-flow.gts'
 
@@ -19,11 +19,7 @@ export default class ApplicationRoute extends Route {
       },
       rehypePlugins: [
         rehypeFenceLanguages(shiki),
-        [
-          rehypeShikiFromHighlighter,
-          shiki,
-          { themes: { light: 'github-light', dark: 'github-dark' }, defaultColor: 'light-dark()' },
-        ],
+        [rehypeShikiFromHighlighter, shiki, CODE_THEMES],
       ],
     })
 

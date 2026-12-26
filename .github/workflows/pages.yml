@@ -25,6 +25,8 @@ on:
       - 'packages/*/typedoc.jsonc'
       - 'packages/*/tsconfig.typedoc.json'
       - 'scripts/typedoc-site.mjs'
+      - 'scripts/workbench-footer/**'
+      - 'workbench-footer.json'
       - 'scripts/llms-full.mjs'
       - 'packages/*/src/**'
       - '.github/workflows/pages.yml'

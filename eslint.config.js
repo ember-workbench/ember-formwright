@@ -33,6 +33,7 @@ export default tseslint.config(
       'scripts/workbench-works-on/**',
       'scripts/release-kit/**',
       'docs-app/app/components/workbench-footer.gts',
+      'docs-app/app/components/workbench-header.gts',
     ],
   },
   js.configs.recommended,

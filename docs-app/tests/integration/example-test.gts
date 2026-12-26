@@ -24,6 +24,21 @@ async function copy(): Promise<void> {
 }
 
 module('Integration | Example', function () {
+  module('the colour scheme', function (hooks) {
+    setupRenderingTest(hooks)
+
+    test('light and dark force the scheme of the preview, and auto follows the page', async function (assert) {
+      await render(<template><Example @name="custom-rating" /></template>)
+      assert.dom('.example-preview').doesNotHaveAttribute('data-fw-scheme')
+      await click('.example-tools [role="radio"]:nth-child(2)')
+      assert.dom('.example-preview').hasAttribute('data-fw-scheme', 'light')
+      await click('.example-tools [role="radio"]:nth-child(3)')
+      assert.dom('.example-preview').hasAttribute('data-fw-scheme', 'dark')
+      await click('.example-tools [role="radio"]:nth-child(1)')
+      assert.dom('.example-preview').doesNotHaveAttribute('data-fw-scheme')
+    })
+  })
+
   module('with a clipboard', function (hooks) {
     setupRenderingTest(hooks)
     const written: string[] = []
