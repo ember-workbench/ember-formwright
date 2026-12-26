@@ -5,7 +5,7 @@ import { get } from '@ember/object'
 import { modifier } from 'ember-modifier'
 import type Owner from '@ember/owner'
 import type { ComponentLike } from '@glint/template'
-import { isPlainObject } from '@sindresorhus/is'
+import { isObject, isPlainObject, isString } from '@sindresorhus/is'
 import { lookupControl, translate } from '@ember-formwright/ember'
 import {
   activeFields,
@@ -15,13 +15,15 @@ import {
   logicOf,
   matches,
   pickControl,
+  refIn,
   type Branch,
   type FieldDescriptor,
   type FieldHints,
   type FieldLogic,
+  type SchemaObject,
 } from './fields.ts'
 import { messages } from './messages.ts'
-import { fillContainers } from './model.ts'
+import { defaultsOf, fillContainers } from './model.ts'
 
 /** A component of the yielded form whose args the schema decides at runtime. */
 type Loose = ComponentLike<{ Args: Record<string, unknown>; Blocks: { default: [any] } }>
@@ -140,12 +142,24 @@ function watchedKeys(fields: readonly FieldDescriptor[], logic?: FieldLogic): Se
   ]
   parts.forEach(part => part.fields.forEach(f => keys.add(f.key)))
   logic?.dependents.forEach(d => keys.add(d.key))
-  for (const condition of logic?.conditions ?? []) {
-    const properties = condition.test['properties']
-    if (isPlainObject(properties)) Object.keys(properties).forEach(k => keys.add(k))
-  }
   return keys
 }
+
+/** Reads each value that a condition tests with `get`, also in nested objects. */
+function watchTest(condition: SchemaObject, value: unknown): void {
+  const watch = (test: unknown, value: unknown): void => {
+    if (!isPlainObject(test) || !isObject(value)) return
+    const properties = isPlainObject(test['properties']) ? test['properties'] : {}
+    for (const [key, child] of Object.entries(properties)) watch(child, get(value, key))
+    for (const key of [test['required']].flat()) if (isString(key)) get(value, key)
+    for (const part of COMBINED.flatMap(keyword => test[keyword])) watch(part, value)
+    watch(refIn(condition, test), value)
+  }
+  watch(condition, value)
+}
+
+/** The keywords that test the same value with more schemas. */
+const COMBINED = ['allOf', 'anyOf', 'oneOf', 'not'] as const
 
 /** The paths, from the root of the model, that the rules of these fields read. */
 function rulePaths(fields: readonly FieldDescriptor[], logic?: FieldLogic): Set<string> {
@@ -334,13 +348,12 @@ export default class SchemaFields extends Component<SchemaFieldsSignature> {
     const root = this.overrides.root.state.model
     // Read each value that the logic and the rules test with `get`, so a change re-renders.
     for (const key of watchedKeys(this.fields, this.logic)) get(model, key)
+    for (const condition of this.logic?.conditions ?? []) watchTest(condition.test, model)
     for (const path of rulePaths(this.fields, this.logic)) get(root, path)
-    return activeFields(
-      this.fields,
-      this.logic,
-      this.args.form.state.model,
-      this.overrides.root.state.model,
-    )
+    const shown = activeFields(this.fields, this.logic, model, root)
+    // A list item, a branch or the logic can bring an object or a list that the model does not have.
+    fillContainers(model, shown)
+    return shown
   }
 
   /** The branch that the user picked, by path, for choices with no discriminator. */
@@ -351,7 +364,7 @@ export default class SchemaFields extends Component<SchemaFieldsSignature> {
     const branches = field.branches ?? []
     const value = this.modelOf(field.key)
     if (field.discriminator) {
-      const kind = value === undefined ? undefined : get(value as object, field.discriminator)
+      const kind = isObject(value) ? get(value, field.discriminator) : undefined
       return branches.find(b => b.value === kind)
     }
     return branches[this.branchIndex(field)]
@@ -405,16 +418,7 @@ export default class SchemaFields extends Component<SchemaFieldsSignature> {
   isKind = (field: FieldDescriptor, kind: FieldDescriptor['kind']): boolean => field.kind === kind
 
   /** A new item for a list: the defaults of its fields. */
-  addFor = (field: FieldDescriptor) => () => {
-    const item: Record<string, unknown> = {}
-    for (const child of field.fields ?? []) {
-      const value = child.schema['default']
-      if (child.kind === 'list') item[child.key] = []
-      else if (child.kind === 'object') item[child.key] = {}
-      else if (value !== undefined) item[child.key] = value
-    }
-    return item
-  }
+  addFor = (field: FieldDescriptor) => () => defaultsOf(field.fields ?? [])
 
   <template>
     {{yield (hash Field=(component Override overrides=this.overrides))}}

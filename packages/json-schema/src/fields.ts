@@ -2,6 +2,7 @@ import { isArray, isNumber, isPlainObject, isString } from '@sindresorhus/is'
 import { Validator, type Schema } from '@cfworker/json-schema'
 import { isDevelopingApp, macroCondition } from '@embroider/macros'
 import { hasControl } from '@ember-formwright/ember'
+import { copyOf } from './model.ts'
 
 /** A JSON Schema object, as the walker reads it. */
 export type SchemaObject = Record<string, unknown>
@@ -109,6 +110,12 @@ export interface FieldsOfOptions {
 
 const isObject = (value: unknown): value is SchemaObject => isPlainObject(value)
 
+/** The object at a key of a schema, or an empty one. */
+function objectAt(schema: SchemaObject, key: string): SchemaObject {
+  const value = schema[key]
+  return isObject(value) ? value : {}
+}
+
 /** The node at a local reference (`#/$defs/Address`). */
 function at(root: SchemaObject, ref: string): SchemaObject | undefined {
   let node: unknown = root
@@ -136,6 +143,22 @@ const mergeObject = (merged: SchemaObject, part: SchemaObject, key: string) => (
   ...(part[key] as SchemaObject),
 })
 
+/** What two parts need for one property: the names of both, or a schema with both. */
+function mergeNeeds(a: unknown, b: unknown): unknown {
+  if (isArray(a) && isArray(b)) return [...new Set([...a, ...b])]
+  const schemaOf = (needs: unknown) => (isArray(needs) ? { required: needs } : needs)
+  return { allOf: [schemaOf(a), schemaOf(b)] }
+}
+
+/** The merge of one keyword that says what a property needs. It keeps the needs of both. */
+function mergeDependents(merged: SchemaObject, part: SchemaObject, keyword: string): SchemaObject {
+  const all = { ...(merged[keyword] as SchemaObject) }
+  for (const [key, needs] of Object.entries({ ...(part[keyword] as SchemaObject) })) {
+    all[key] = Object.hasOwn(all, key) ? mergeNeeds(all[key], needs) : needs
+  }
+  return all
+}
+
 /** The merge of `required`: the names of both, with no repeat. */
 const mergeRequired = (merged: SchemaObject, part: SchemaObject): string[] => [
   ...new Set([
@@ -149,8 +172,9 @@ function mergePart(merged: SchemaObject, part: SchemaObject): SchemaObject {
   return {
     ...merged,
     ...part,
-    dependentRequired: mergeObject(merged, part, 'dependentRequired'),
-    dependentSchemas: mergeObject(merged, part, 'dependentSchemas'),
+    dependentRequired: mergeDependents(merged, part, 'dependentRequired'),
+    dependentSchemas: mergeDependents(merged, part, 'dependentSchemas'),
+    dependencies: mergeDependents(merged, part, 'dependencies'),
     properties: mergeObject(merged, part, 'properties'),
     required: mergeRequired(merged, part),
   }
@@ -227,16 +251,16 @@ function choiceControls(count: number): string[] {
   return ['combobox', 'select']
 }
 
-const FORMATS: Record<string, string[]> = {
-  date: ['date-picker', 'date'],
-  'date-time': ['datetime', 'input'],
-  time: ['time', 'input'],
-  email: ['email', 'input'],
-  'idn-email': ['email', 'input'],
-  uri: ['url', 'input'],
-  url: ['url', 'input'],
-  color: ['color', 'input'],
-}
+const FORMATS = new Map<unknown, readonly string[]>([
+  ['date', ['date-picker', 'date']],
+  ['date-time', ['datetime', 'input']],
+  ['time', ['time', 'input']],
+  ['email', ['email', 'input']],
+  ['idn-email', ['email', 'input']],
+  ['uri', ['url', 'input']],
+  ['url', ['url', 'input']],
+  ['color', ['color', 'input']],
+])
 
 function numberControls(schema: SchemaObject): string[] {
   const min = schema['minimum']
@@ -248,26 +272,31 @@ function numberControls(schema: SchemaObject): string[] {
 }
 
 function stringControls(schema: SchemaObject, hint: FieldHint): string[] {
-  const format = schema['format']
-  if (isString(format) && FORMATS[format]) return FORMATS[format]
+  const byFormat = FORMATS.get(schema['format'])
+  if (byFormat) return [...byFormat]
   const maxLength = schema['maxLength']
   if ((isNumber(maxLength) && maxLength > 200) || hint.multiline) return ['textarea']
   return ['input']
+}
+
+/** The controls of an array of values: a group, when its items have options. */
+function arrayControls(schema: SchemaObject): string[] {
+  return optionsOf(objectAt(schema, 'items')) ? ['checkbox-group', 'toggle-group'] : ['input']
+}
+
+function controlsOfType(schema: SchemaObject, hint: FieldHint): string[] {
+  const types = typesOf(schema)
+  if (types.includes('array')) return arrayControls(schema)
+  if (types.includes('boolean')) return ['switch', 'checkbox']
+  if (types.includes('integer') || types.includes('number')) return numberControls(schema)
+  return stringControls(schema, hint)
 }
 
 /** The control names for a schema that holds one value, best first. */
 export function controlsFor(schema: SchemaObject, hint: FieldHint = {}): string[] {
   if (hint.control) return [hint.control]
   const options = optionsOf(schema)
-  if (options) return choiceControls(options.length)
-  const types = typesOf(schema)
-  if (types.includes('array')) {
-    const items = isObject(schema['items']) ? schema['items'] : {}
-    return optionsOf(items) ? ['checkbox-group', 'toggle-group'] : ['input']
-  }
-  if (types.includes('boolean')) return ['switch', 'checkbox']
-  if (types.includes('integer') || types.includes('number')) return numberControls(schema)
-  return stringControls(schema, hint)
+  return options ? choiceControls(options.length) : controlsOfType(schema, hint)
 }
 
 /** A warning in development builds only. */
@@ -290,6 +319,19 @@ function isObjectSchema(schema: SchemaObject): boolean {
 interface Walk {
   root: SchemaObject
   hints: FieldHints
+}
+
+/** The root of each schema that `matches` gets from the walk: a condition, a branch or a rule. */
+const roots = new WeakMap<object, SchemaObject>()
+
+/**
+ * A part of the schema to validate alone. It is a copy, so two roots can share the original. It has
+ * no `$id`: the definitions of the root can have the same one, and that is an error.
+ */
+function subschema(walk: Walk, part: SchemaObject): SchemaObject {
+  const { $id: _$id, id: _id, ...copy } = part
+  roots.set(copy, walk.root)
+  return copy
 }
 
 /** The hint of a path: `x-formwright` of the schema, then `@hints`. */
@@ -322,7 +364,7 @@ function nestedShape(
   path: string,
 ): Shape {
   const fields = describe(walk, container, path)
-  return { kind, fields, logic: logicFor(walk, container, path, fields) }
+  return { kind, fields, logic: logicFor(walk, container, path) }
 }
 
 /** The shape of a property that holds one value, or an array of values. */
@@ -360,6 +402,7 @@ function describeProperty(walk: Walk, property: Property): FieldDescriptor | und
   const schema = resolveSchema(walk.root, raw)
   const hint = hintOf(walk, schema, path)
   if (hint.hidden) return undefined
+  if (hint.rule) roots.set(hint.rule.when.schema, walk.root)
   const base = {
     key,
     path,
@@ -419,31 +462,41 @@ function conditionsOf(container: SchemaObject): SchemaObject[] {
   return [...((container[CONDITIONS] as SchemaObject[] | undefined) ?? []), ...own]
 }
 
-function logicFor(
+/** The parts that a property turns on. */
+function dependentsFor(
   walk: Walk,
   container: SchemaObject,
   prefix: string,
-  fields: readonly FieldDescriptor[],
-): FieldLogic {
-  const base = new Set(fields.map(f => f.key))
-  const conditions = conditionsOf(container).map(c => ({
-    test: resolveSchema(walk.root, c['if']),
-    then: partOf(walk, c['then'] ?? {}, prefix, base),
-    else: partOf(walk, c['else'] ?? {}, prefix, base),
-  }))
-  const required = isObject(container['dependentRequired']) ? container['dependentRequired'] : {}
-  const schemas = isObject(container['dependentSchemas']) ? container['dependentSchemas'] : {}
+  base: Set<string>,
+): FieldLogic['dependents'] {
   // Draft-07 `dependencies` holds both forms: a list of names, or a schema.
-  const legacy = isObject(container['dependencies']) ? container['dependencies'] : {}
+  const legacy = objectAt(container, 'dependencies')
   const dependents: FieldLogic['dependents'] = []
-  for (const [key, names] of Object.entries({ ...required, ...legacy })) {
+  for (const [key, names] of Object.entries({
+    ...objectAt(container, 'dependentRequired'),
+    ...legacy,
+  })) {
     if (isArray(names))
       dependents.push({ key, part: { required: names.filter(isString), fields: [] } })
   }
-  for (const [key, raw] of Object.entries({ ...schemas, ...legacy })) {
+  for (const [key, raw] of Object.entries({
+    ...objectAt(container, 'dependentSchemas'),
+    ...legacy,
+  })) {
     if (isObject(raw)) dependents.push({ key, part: partOf(walk, raw, prefix, base) })
   }
-  return { conditions, dependents }
+  return dependents
+}
+
+function logicFor(walk: Walk, container: SchemaObject, prefix: string): FieldLogic {
+  // Also the properties with no field: a hidden one, and the discriminator of a branch.
+  const base = new Set(Object.keys({ ...(container['properties'] as SchemaObject) }))
+  const conditions = conditionsOf(container).map(c => ({
+    test: subschema(walk, resolveSchema(walk.root, c['if'])),
+    then: partOf(walk, c['then'] ?? {}, prefix, base),
+    else: partOf(walk, c['else'] ?? {}, prefix, base),
+  }))
+  return { conditions, dependents: dependentsFor(walk, container, prefix, base) }
 }
 
 /** The `const` of a property in a branch, if it has one. */
@@ -462,6 +515,13 @@ function discriminatorOf(branches: SchemaObject[]): string | undefined {
   })
 }
 
+/** A branch with the `properties` next to the `oneOf`: they are in the value for each branch. */
+function withSiblings(schema: SchemaObject, branch: SchemaObject): SchemaObject {
+  if (!isObject(schema['properties'])) return branch
+  const { oneOf: _oneOf, anyOf: _anyOf, ...siblings } = schema
+  return mergePart(siblings, branch)
+}
+
 /** A `oneOf` or `anyOf` of objects: its branches, and the discriminator if there is one. */
 function branchesOf(
   walk: Walk,
@@ -470,17 +530,19 @@ function branchesOf(
 ): Pick<FieldDescriptor, 'branches' | 'discriminator'> | undefined {
   const raw = schema['oneOf'] ?? schema['anyOf']
   if (!isArray(raw) || optionsOf(schema)) return undefined
-  const resolved = raw.map(b => resolveSchema(walk.root, b))
-  if (resolved.length < 2 || !resolved.every(isObjectSchema)) return undefined
+  const own = raw.map(b => resolveSchema(walk.root, b))
+  if (own.length < 2 || !own.every(isObjectSchema)) return undefined
+  const resolved = own.map(b => withSiblings(schema, b))
   const discriminator = discriminatorOf(resolved)
   const branches = resolved.map((branch, index): Branch => {
     const fields = describe(walk, branch, path).filter(f => f.key !== discriminator)
     return {
-      title: isString(branch['title']) ? branch['title'] : `Option ${index + 1}`,
+      title: isString(own[index]!['title']) ? own[index]!['title'] : `Option ${index + 1}`,
       ...(discriminator ? { value: constOf(branch, discriminator) } : {}),
-      schema: branch,
+      // Without the siblings: a missing sibling does not say that the value is for another branch.
+      schema: subschema(walk, own[index]!),
       fields,
-      logic: logicFor(walk, branch, path, fields),
+      logic: logicFor(walk, branch, path),
     }
   })
   return { branches, ...(discriminator ? { discriminator } : {}) }
@@ -496,16 +558,34 @@ export function logicOf(schema: object, options: FieldsOfOptions = {}): FieldLog
   const root = schema as SchemaObject
   const walk = { root, hints: options.hints ?? {} }
   const resolved = resolveSchema(root, root)
-  return logicFor(walk, resolved, '', describe(walk, resolved, ''))
+  return logicFor(walk, resolved, '')
 }
 
 const validators = new WeakMap<object, Validator>()
+
+/** A schema with the definitions of its root: a `$ref` inside a part points to them. */
+function withDefinitions(schema: SchemaObject): SchemaObject {
+  const root = roots.get(schema)
+  if (!root) return schema
+  const definitions = ['$defs', 'definitions'].filter(key => isObject(root[key]))
+  const merged = definitions.map(key => [key, mergeObject(root, schema, key)])
+  return { ...schema, ...Object.fromEntries(merged) }
+}
+
+/** The schema that a node inside a part points to with a local `$ref`, if it has one. */
+export function refIn(part: SchemaObject, node: SchemaObject): SchemaObject | undefined {
+  const ref = node['$ref']
+  return isString(ref) && ref.startsWith('#') ? at(withDefinitions(part), ref) : undefined
+}
 
 /** Whether a value matches a schema. Each schema gets one validator. */
 export function matches(schema: object, value: unknown): boolean {
   let validator = validators.get(schema)
   if (!validator) {
-    validator = new Validator(schema as Schema, '2020-12', true)
+    // A copy at each level: the library writes the absolute URI of each `$ref` on the schema, and
+    // the validator of the form, which can have an `$id`, reads the same objects.
+    const own = copyOf(withDefinitions(schema as SchemaObject)) as Schema
+    validator = new Validator(own, '2020-12', true)
     validators.set(schema, validator)
   }
   return validator.validate(value).valid

@@ -1,4 +1,5 @@
 import Component from '@glimmer/component'
+import { cached } from '@glimmer/tracking'
 import type Owner from '@ember/owner'
 import {
   Form,
@@ -56,7 +57,6 @@ export interface SchemaFormSignature {
  */
 export default class SchemaForm extends Component<SchemaFormSignature> {
   readonly model: SchemaModel
-  readonly validator: Validator<SchemaModel>
 
   constructor(owner: Owner, args: SchemaFormSignature['Args']) {
     super(owner, args)
@@ -65,8 +65,13 @@ export default class SchemaForm extends Component<SchemaFormSignature> {
       defaultsOf(fieldsOf(args.schema, { hints: args.hints ?? {} }))
     // Before the form renders: a nested form or a list needs a value to edit.
     fillContainers(this.model, fieldsOf(args.schema, { hints: args.hints ?? {} }))
-    const schema = jsonSchema<SchemaModel>(args.schema, { context: this })
-    this.validator = args.validator ? both(schema, args.validator) : schema
+  }
+
+  /** The validator of the current `@schema`, with `@validator` if there is one. */
+  @cached
+  get validator(): Validator<SchemaModel> {
+    const schema = jsonSchema<SchemaModel>(this.args.schema, { context: this })
+    return this.args.validator ? both(schema, this.args.validator) : schema
   }
 
   <template>

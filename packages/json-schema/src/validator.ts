@@ -85,36 +85,69 @@ function pathOf(location: string): (string | number)[] {
   return segments(location).map(part => (/^\d+$/.test(part) ? Number(part) : part))
 }
 
-/** A unit is a wrapper when another unit fails inside its keyword. */
+/** Whether a location of the instance is another one, or is inside it. */
+function isInside(location: string, container: string): boolean {
+  return location === container || location.startsWith(`${container}/`)
+}
+
+/** A unit is a wrapper when another unit fails inside its keyword, for the same value. */
 function isAncestor(unit: OutputUnit, of: OutputUnit): boolean {
-  return of.keywordLocation.startsWith(`${unit.keywordLocation}/`)
+  // The library reports the two forms of `dependencies` at one location; `issuesOf` splits them.
+  if (unit.keyword === 'dependencies') return false
+  return (
+    of.keywordLocation.startsWith(`${unit.keywordLocation}/`) &&
+    isInside(of.instanceLocation, unit.instanceLocation)
+  )
+}
+
+/** The units that are no wrapper. */
+const leavesOf = (units: OutputUnit[]): OutputUnit[] =>
+  units.filter(unit => !units.some(other => isAncestor(unit, other)))
+
+/** The branch of a failed `oneOf` or `anyOf` in which a unit fails. */
+function branchOf(choice: OutputUnit, unit: OutputUnit): number | undefined {
+  const prefix = `${choice.keywordLocation}/`
+  if (!unit.keywordLocation.startsWith(prefix)) return undefined
+  if (!isInside(unit.instanceLocation, choice.instanceLocation)) return undefined
+  const index = Number(unit.keywordLocation.slice(prefix.length).split('/')[0])
+  return Number.isInteger(index) ? index : undefined
+}
+
+/** Whether a unit says that the value is for a different branch: its type, or a `const` in it. */
+function isMismatch(choice: OutputUnit, unit: OutputUnit): boolean {
+  if (unit.keyword === 'type') return unit.instanceLocation === choice.instanceLocation
+  const parent = unit.instanceLocation.replace(/\/[^/]*$/, '')
+  return unit.keyword === 'const' && parent === choice.instanceLocation
+}
+
+/** The branch with the fewest mismatches, then with the fewest errors, then the first. */
+function closestBranch(choice: OutputUnit, leaves: OutputUnit[]): number | undefined {
+  const scores = new Map<number, { index: number; mismatches: number; errors: number }>()
+  for (const unit of leaves) {
+    const index = branchOf(choice, unit)
+    if (index === undefined) continue
+    const { mismatches, errors } = scores.get(index) ?? { mismatches: 0, errors: 0 }
+    const mismatch = isMismatch(choice, unit) ? 1 : 0
+    scores.set(index, { index, mismatches: mismatches + mismatch, errors: errors + 1 })
+  }
+  const [best] = [...scores.values()].sort(
+    (a, b) => a.mismatches - b.mismatches || a.errors - b.errors || a.index - b.index,
+  )
+  return best?.index
 }
 
 /**
  * When a `oneOf` or `anyOf` fails, the library reports the errors of each branch. Keep the
- * branch with the fewest errors: it is the one that the user most likely meant.
+ * closest branch: it is the one that the user most likely meant.
  */
 function closestBranches(units: OutputUnit[]): OutputUnit[] {
   const choices = units.filter(u => u.keyword === 'oneOf' || u.keyword === 'anyOf')
   let kept = units
   for (const choice of choices) {
-    const branchOf = (unit: OutputUnit): number | undefined => {
-      const prefix = `${choice.keywordLocation}/`
-      if (!unit.keywordLocation.startsWith(prefix)) return undefined
-      const index = Number(unit.keywordLocation.slice(prefix.length).split('/')[0])
-      return Number.isInteger(index) ? index : undefined
-    }
-    const counts = new Map<number, number>()
     // Count leaf errors only: a wrapper (`properties`) of a branch is not a mistake of its own.
-    const leaves = kept.filter(unit => !kept.some(other => isAncestor(unit, other)))
-    for (const unit of leaves) {
-      const branch = branchOf(unit)
-      if (branch !== undefined) counts.set(branch, (counts.get(branch) ?? 0) + 1)
-    }
-    if (counts.size === 0) continue
-    const best = [...counts].sort((a, b) => a[1] - b[1] || a[0] - b[0])[0]![0]
+    const best = closestBranch(choice, leavesOf(kept))
     kept = kept.filter(unit => {
-      const branch = branchOf(unit)
+      const branch = branchOf(choice, unit)
       return branch === undefined || branch === best
     })
   }
@@ -131,7 +164,11 @@ function limitOf(schema: unknown, unit: OutputUnit): unknown {
   return schemaAt(schema, location)
 }
 
-/** The issues of one unit: `required` and `dependentRequired` give one for each missing property. */
+/** `dependencies` is the draft-07 name. Its schemas have units of their own. */
+const isDependents = (keyword: string): boolean =>
+  keyword === 'dependentRequired' || keyword === 'dependencies'
+
+/** The issues of one unit: `required` and the dependents give one for each missing property. */
 function issuesOf(schema: unknown, value: unknown, unit: OutputUnit): JsonSchemaIssue[] {
   const at = pathOf(unit.instanceLocation)
   const limit = limitOf(schema, unit)
@@ -143,7 +180,7 @@ function issuesOf(schema: unknown, value: unknown, unit: OutputUnit): JsonSchema
       .filter((key): key is string => isString(key) && !present(key))
       .map(key => ({ keyword: 'required', path: [...at, key], limit, error: unit.error }))
   }
-  if (unit.keyword === 'dependentRequired' && isObject(limit)) {
+  if (isDependents(unit.keyword) && isObject(limit)) {
     return Object.entries(limit)
       .filter(([key]) => present(key))
       .flatMap(([, needed]) => (isArray(needed) ? needed : []))
@@ -190,16 +227,18 @@ const BY_KEYWORD: Record<string, Message> = {
   oneOf: messages.oneOf,
 }
 
+/** The message for a value of the wrong type: the first type that is not `null`. */
+function typeMessage(limit: unknown): Message {
+  const type = (isArray(limit) ? limit : [limit]).find(t => t !== 'null')
+  return (isString(type) && TYPES[type]) || messages.invalid
+}
+
 /** The built-in message of an issue, and the values for its placeholders. */
 function messageOf(issue: JsonSchemaIssue): [Message, Record<string, unknown>] {
   if (issue.keyword === 'format' && isString(issue.limit)) {
     return [FORMATS[issue.limit] ?? messages.format, { format: issue.limit }]
   }
-  if (issue.keyword === 'type') {
-    const types = isArray(issue.limit) ? issue.limit : [issue.limit]
-    const type = types.find(t => t !== 'null')
-    return [(isString(type) && TYPES[type]) || messages.invalid, {}]
-  }
+  if (issue.keyword === 'type') return [typeMessage(issue.limit), {}]
   const limit = issue.limit
   return [BY_KEYWORD[issue.keyword] ?? messages.invalid, { limit, count: limit }]
 }
@@ -229,8 +268,7 @@ export function jsonSchema<T = unknown>(
       validate(value: unknown) {
         const result = validator.validate(value)
         if (result.valid) return { value: value as T }
-        const units = closestBranches(result.errors)
-        const leaves = units.filter(unit => !units.some(other => isAncestor(unit, other)))
+        const leaves = leavesOf(closestBranches(result.errors))
         const seen = new Set<string>()
         const issues: StandardSchemaV1.Issue[] = []
         for (const issue of leaves.flatMap(unit => issuesOf(schema, value, unit))) {

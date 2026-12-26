@@ -152,4 +152,106 @@ module('Integration | jsonSchema', function (hooks) {
     assert.deepEqual(ui.name.errors, ['Enter 2 characters or more'])
     assert.deepEqual(ui.email.errors, ['Enter a valid email address'])
   })
+
+  test('draft-07 dependencies put their errors on the dependent property', async function (assert) {
+    const schema = {
+      $schema: 'http://json-schema.org/draft-07/schema#',
+      type: 'object',
+      properties: { creditCard: { type: 'string' }, billingAddress: { type: 'string' } },
+      dependencies: {
+        creditCard: ['billingAddress'],
+        gift: { properties: { message: { minLength: 3 } } },
+      },
+    }
+    const validator = jsonSchema(schema)
+    assert.deepEqual(await check(validator, { creditCard: '4111' }), {
+      billingAddress: ['Required'],
+    })
+    assert.deepEqual(await check(validator, { gift: true, message: 'x' }), {
+      message: ['Enter 3 characters or more'],
+    })
+    assert.deepEqual(await check(validator, { creditCard: '4111', gift: true, message: 'x' }), {
+      billingAddress: ['Required'],
+      message: ['Enter 3 characters or more'],
+    })
+  })
+
+  test('an item that matches two branches keeps its error next to an item that matches none', async function (assert) {
+    const schema = {
+      properties: { codes: { items: { oneOf: [{ minLength: 3 }, { pattern: '^a' }] } } },
+    }
+    assert.deepEqual(await check(jsonSchema(schema), { codes: ['abcd', 'x'] }), {
+      'codes.0': ['The value matches more than one option'],
+      'codes.1': ['Enter 3 characters or more'],
+    })
+  })
+
+  test('a failed oneOf keeps the branch of the const or the type that the value has', async function (assert) {
+    const card = {
+      type: 'object',
+      required: ['number', 'expiry'],
+      properties: { kind: { const: 'card' } },
+    }
+    const cash = { type: 'object', properties: { kind: { const: 'cash' } } }
+    const schema = {
+      type: 'object',
+      properties: {
+        payment: { oneOf: [cash, card] },
+        code: { anyOf: [{ type: 'null' }, { type: 'string', minLength: 3 }] },
+      },
+    }
+    const errors = await check(jsonSchema(schema), { payment: { kind: 'card' }, code: 'x' })
+    assert.deepEqual(errors, {
+      'payment.number': ['Required'],
+      'payment.expiry': ['Required'],
+      code: ['Enter 3 characters or more'],
+    })
+  })
+
+  test('each item of a list keeps the errors of its own branch of a oneOf', async function (assert) {
+    const branch = (kind: string, key: string) => ({
+      type: 'object',
+      required: [key],
+      properties: { kind: { const: kind } },
+    })
+    const schema = {
+      type: 'object',
+      properties: {
+        payments: {
+          type: 'array',
+          items: { oneOf: [branch('card', 'number'), branch('bank', 'iban')] },
+        },
+      },
+    }
+    const errors = await check(jsonSchema(schema), {
+      payments: [{ kind: 'card' }, { kind: 'bank' }],
+    })
+    assert.deepEqual(errors, {
+      'payments.0.number': ['Required'],
+      'payments.1.iban': ['Required'],
+    })
+  })
+
+  test('each keyword has its message', async function (assert) {
+    const cases: [object, unknown, string][] = [
+      [{ type: 'number' }, 'x', 'Enter a number'],
+      [{ type: ['null', 'boolean'] }, 'x', 'Choose yes or no'],
+      [{ type: 'object' }, 'x', 'Enter a valid value'],
+      [{ type: ['null', 'string'] }, 1, 'Enter a text value'],
+      [{ format: 'uuid' }, 'x', 'Enter a valid uuid'],
+      [{ format: 'date-time' }, 'x', 'Enter a valid date and time'],
+      [{ enum: ['a'] }, 'x', 'Choose one of the options'],
+      [{ maxLength: 1 }, 'xx', 'Enter 1 character or fewer'],
+      [{ minProperties: 1 }, {}, 'Enter a valid value'],
+      [
+        { oneOf: [{ minLength: 1 }, { maxLength: 9 }] },
+        'x',
+        'The value matches more than one option',
+      ],
+    ]
+    for (const [rule, value, message] of cases) {
+      const errors = await check(jsonSchema({ properties: { at: rule } }), { at: value })
+      assert.deepEqual(errors, { at: [message] }, JSON.stringify(rule))
+    }
+  })
 })

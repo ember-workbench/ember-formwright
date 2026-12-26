@@ -15,4 +15,4 @@ import { jsonSchema } from '@ember-formwright/json-schema'
 `jsonSchema(schema, options)` gives a Standard Schema validator. Each failed rule gives one error,
 on the path of its field. It uses no `eval`, so it works under a strict Content Security Policy.
 
-Docs: [joegaudet.com/ember-formwright](https://joegaudet.com/ember-formwright/).
+Docs: [ember-workbench.dev/formwright](https://ember-workbench.dev/formwright/).
