@@ -145,7 +145,7 @@ Install `@ember-formwright/idempotency` for its stores, also with the package of
 framework. `RedisStore` takes a node-redis or an ioredis client. `SqlStore` takes a `pg` pool or
 a `mysql2` pool. You make the client, so the package has no dependency on it.
 
-The store URLs are secrets. This sample reads them with [Till](https://joegaudet.com/till/):
+The store URLs are secrets. This sample reads them with [Till](https://ember-workbench.dev/till/):
 `till.yml` names the store of each secret, and `@till-ts/node` gives typed access to them. Till
 is in preview, so `process.env` also works.
 
