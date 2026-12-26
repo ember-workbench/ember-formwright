@@ -32,147 +32,308 @@
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="Formwright: accessible forms for Ember." />
     <meta name="twitter:card" content="summary_large_image" />
-    <link
-      rel="stylesheet"
-      href="https://cdn.jsdelivr.net/npm/@picocss/pico@2.0.6/css/pico.min.css"
-      integrity="sha384-7P0NVe9LPDbUCAF+fH2R8Egwz1uqNH83Ns/bfJY0fN2XCDBMUI2S9gGzIOIRBKsA"
-      crossorigin="anonymous"
-    />
-    <!-- Code blocks are dark in both schemes, like an editor, so one theme. -->
-    <link
-      rel="stylesheet"
-      href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css"
-      integrity="sha384-wFjoQjtV1y5jVHbt0p35Ui8aV8GVpEZkyF99OXWqP/eNJDU93D3Ugxkoyh6Y2I4A"
-      crossorigin="anonymous"
-    />
+    <meta name="theme-color" content="#1b1c1e" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700;800&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400..500&family=Mona+Sans:wght@400..700&display=swap"
     />
-    <link rel="stylesheet" href="site.css" />
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="apple-touch-icon.png" />
     <link rel="stylesheet" href="workbench-footer.css" />
     <link rel="stylesheet" href="workbench-works-on.css" />
+    <link rel="stylesheet" href="workbench-landing.css" />
+    <link rel="stylesheet" href="site.css" />
   </head>
   <body>
-    <nav class="site-nav">
-      <div class="container">
-        <ul>
-          <li class="brand">
-            <a href="https://joegaudet.com/" class="brand-link"
-              ><img src="logo.svg" alt="" width="28" height="28" /><strong>Formwright</strong></a
-            >
-          </li>
-        </ul>
-        <ul>
-          <li class="wide-only roomy-only"><a href="#why">Why</a></li>
-          <li class="wide-only roomy-only"><a href="#types">Types</a></li>
-          <li><a href="#validation">Validation</a></li>
-          <li class="wide-only roomy-only"><a href="#schema-forms">Schemas</a></li>
-          <li><a href="guide/">Guide</a></li>
-          <li class="wide-only"><a href="api/">API</a></li>
-          <li class="wide-only"><a href="#states">States</a></li>
-          <li class="wide-only roomy-only"><a href="#idempotency">Retries</a></li>
-          <li class="wide-only roomy-only"><a href="#testing">Testing</a></li>
-          <li class="wide-only roomy-only"><a href="#controls">Controls</a></li>
-          <li class="wide-only roomy-only"><a href="#adapters">Adapters</a></li>
-          <li class="wide-only"><a href="#demo">Demo</a></li>
-          <li><a href="https://github.com/ember-workbench/ember-formwright">GitHub</a></li>
-        </ul>
-      </div>
-    </nav>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <!-- workbench-header: written by scripts/workbench-footer/footer.mjs; do not edit -->
+    <!-- prettier-ignore -->
+    <header class="wb-header">
+<div class="wb-bar">
+<a class="wb-home" href="https://ember-workbench.dev/"><img src="https://ember-workbench.dev/images/logo.svg" alt="" width="26" height="26"><span>Ember Workbench</span></a>
+<a class="wb-tool" href="./"><img src="https://ember-workbench.dev/images/logos/ember-formwright.svg" alt="" width="26" height="26">Formwright</a>
+<nav class="wb-nav" aria-label="Site">
+<ul>
+<li><a href="https://ember-workbench.dev/#tools">Tools</a></li>
+<li><a href="guide/">Guide</a></li>
+<li><a href="stories/">Stories</a></li>
+<li><a href="demo/">Demo</a></li>
+<li><a href="https://github.com/ember-workbench/ember-formwright">GitHub</a></li>
+</ul>
+</nav>
+<a class="wb-search" data-workbench-search="header" href="https://ember-workbench.dev/?q=" aria-label="Search this site and the Workbench"><svg viewBox="0 0 22 22" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="9.5" cy="9.5" r="6.5"/><path d="M14.5 14.5 20 20"/></svg><span class="wb-search-label">Search</span><span class="wb-search-key" aria-hidden="true"></span></a>
+<details class="wb-menu">
+<summary>Menu</summary>
+<nav aria-label="Site menu">
+<ul>
+<li><a href="https://ember-workbench.dev/#tools">Tools</a></li>
+<li><a href="guide/">Guide</a></li>
+<li><a href="stories/">Stories</a></li>
+<li><a href="demo/">Demo</a></li>
+<li><a href="https://github.com/ember-workbench/ember-formwright">GitHub</a></li>
+</ul>
+</nav>
+</details>
+</div>
+</header>
+    <!-- /workbench-header -->
 
-    <header class="hero-band">
-      <div class="wood" aria-hidden="true"></div>
-      <script>
-        // A new wood grain on each load: a random seed and grain size.
-        ;(() => {
-          const wood = document.currentScript.previousElementSibling
-          const s = Math.floor(Math.random() * 10000)
-          const f = `${(0.0004 + Math.random() * 0.0004).toFixed(5)} ${(0.007 + Math.random() * 0.005).toFixed(4)}`
-          const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='1600' height='900' viewBox='0 0 1600 900' preserveAspectRatio='none'><filter id='g' x='0' y='0' width='100%' height='100%'><feTurbulence type='fractalNoise' baseFrequency='${f}' numOctaves='2' seed='${s}'/><feColorMatrix type='matrix' values='0 0 0 0 1  0 0 0 0 0.83  0 0 0 0 0.64  1 0 0 0 0'/><feComponentTransfer><feFuncA type='table' tableValues='0 0.35 1 0.35 0 0 0 0.35 1 0.35 0 0 0 0.35 1 0.35 0 0 0 0.35 1 0.35 0 0 0 0.35 1 0.35 0 0 0 0.35 1 0.35 0 0 0 0.35 1 0.35 0 0 0 0.35 1 0.35 0 0 0 0.35 1 0.35 0 0 0 0.35 1 0.35 0 0 0 0.35 1 0.35 0 0 0 0.35 1 0.35 0 0'/></feComponentTransfer></filter><rect width='1600' height='900' filter='url(#g)'/></svg>`
-          wood.style.backgroundImage = `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`
-        })()
-      </script>
-      <div class="container hero">
-        <div class="hero-copy">
-          <p class="eyebrow">Forms for Ember 6.12 LTS and 7</p>
-          <h1>Accessible forms <span class="gradient-text">for Ember</span>.</h1>
-          <p class="hero-sub">
-            Write one <code>&lt;Form&gt;</code> and one <code>&lt;f.Field&gt;</code> for each field.
-            Formwright adds the label, the id, the error, <code>aria-invalid</code>, the dirty
-            state, reset and nested saves. Use any Standard Schema validator, such as zod or
-            valibot. Use any data layer: WarpDrive, ember-data, ember-changeset or plain objects.
+    <div class="wb-page" style="--a: #6366f1; --at: #a9abf7">
+      <header class="px top" id="top">
+        <h1>Accessible forms for Ember</h1>
+        <div>
+          <p class="s2">
+            Write one &lt;Form&gt; and one &lt;f.Field&gt; for each field. Formwright adds the
+            label, the id, the error, aria-invalid, the dirty state, reset and nested saves.
           </p>
-          <div class="hero-actions">
-            <a href="#demo" role="button">Try the demo</a>
-            <a
-              href="https://github.com/ember-workbench/ember-formwright"
-              role="button"
-              class="ghost"
-            >
-              <svg
-                width="18"
-                height="18"
-                viewBox="0 0 16 16"
-                fill="currentColor"
-                aria-hidden="true"
-              >
-                <path
-                  d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"
-                />
-              </svg>
-              GitHub
-            </a>
+          <div class="acts">
+            <a class="b1" href="#demo">Try the demo</a
+            ><a class="b2" href="guide/">Read the guide</a>
           </div>
-          <div class="install">
-            <span class="prompt" aria-hidden="true">$</span>
-            <code>npm i @ember-formwright/ember</code>
-          </div>
-          <div class="install">
-            <span class="prompt" aria-hidden="true">$</span>
-            <code>npx ember-formwright add form</code>
-          </div>
-          <p class="install-note">
-            Install the package, or copy the source of the components in and own it. Add
-            <code>@ember-formwright/test-support</code> for harnesses, and an adapter if you use
-            one.
-          </p>
         </div>
-
-        <div class="demo-window" aria-label="Live demo">
-          <div class="chrome" aria-hidden="true">
-            <i></i><i></i><i></i><span>live demo · the real addon</span>
-          </div>
-          <iframe src="demo/" title="Formwright live demo" loading="lazy"></iframe>
-        </div>
-      </div>
-    </header>
-
-    <main class="container">
-      <section id="why">
-        <p class="eyebrow">Why</p>
-        <h2>
-          Formwright writes the ten parts of an accessible field<a
-            class="section-link"
-            href="#why"
-            aria-label="Link to “Formwright writes the ten parts of an accessible field”"
-            >#</a
+      </header>
+      <div
+        class="stage"
+        role="img"
+        aria-label="An example app that uses Formwright. Each tag names a part."
+      >
+        <div class="in14">
+          <div
+            class="fg"
+            style="
+              height: 530px;
+              --f0: #1b1c1e;
+              --f1: #232427;
+              --f2: #2a2b2f;
+              --f3: #34363b;
+              --fl: rgba(255, 255, 255, 0.09);
+              --fl2: rgba(255, 255, 255, 0.15);
+              --ft: #ededee;
+              --fs: #b5b7bc;
+              --fm: #a0a3a9;
+              --fi: #ededee;
+              --fit: #1b1c1e;
+              --dot: rgba(255, 255, 255, 0.13);
+              --ok: #7bcf9d;
+              --wa: #e6b962;
+              --no: #f49a8b;
+              --in: #8fb7f0;
+              --vi: #c2a8f2;
+              --hk: #cf9bee;
+              --hs: #7bcf9d;
+              --hf: #8fb7f0;
+              --hn: #e6b962;
+              --hc: #9da0a6;
+              --rd: #33363b;
+              --rd2: #454950;
+              --mapb: #26282b;
+              --wat: #1d2f3a;
+              --prk: #26392e;
+              --a: #6366f1;
+              --at: #a9abf7;
+            "
           >
-        </h2>
-        <p>
-          An accessible field needs a label tied to its input. It needs a hint and an error region
-          that describe the input. It needs <code>aria-invalid</code> at the right moment. It needs
-          a value that binds one way and writes back on change. It also needs dirty state that knows
-          what "unchanged" was. Formwright does all of it from a model path.
-        </p>
-        <div class="grid">
-          <article>
-            <header><strong>By hand, for every field</strong></header>
-            <pre><code class="language-handlebars">&lt;label for="email-input"&gt;Email&lt;/label&gt;
+            <div
+              style="
+                position: absolute;
+                left: 0;
+                top: 0;
+                bottom: 0;
+                width: 620px;
+                padding: 26px 30px;
+              "
+            >
+              <h4 style="font-size: 20px; letter-spacing: -0.015em; padding-bottom: 18px">
+                New order
+              </h4>
+              <div class="g" style="grid-template-columns: 1fr 1fr; gap: 16px 18px">
+                <div>
+                  <p class="s" style="margin: 0 0 5px; font-size: 13px">Customer</p>
+                  <div class="in sb" style=""><span>Harlow and Reyes</span></div>
+                </div>
+                <div>
+                  <p class="s" style="margin: 0 0 5px; font-size: 13px">Email</p>
+                  <div class="in sb" style="box-shadow: inset 0 0 0 1.5px var(--no)">
+                    <span>orders@harlow</span>
+                  </div>
+                  <p class="no" style="margin: 5px 0 0; font-size: 13px">
+                    Enter a full email address
+                  </p>
+                </div>
+                <div>
+                  <p class="s" style="margin: 0 0 5px; font-size: 13px">Delivery date</p>
+                  <div class="in sb" style="box-shadow: inset 0 0 0 1.5px var(--no)">
+                    <span>Sat 9 Jan 2027</span>
+                  </div>
+                  <p class="no" style="margin: 5px 0 0; font-size: 13px">
+                    Deliveries run Monday to Friday
+                  </p>
+                </div>
+                <div>
+                  <p class="s" style="margin: 0 0 5px; font-size: 13px">City</p>
+                  <div class="in sb" style=""><span>Vancouver</span></div>
+                </div>
+              </div>
+              <p class="s" style="margin: 20px 0 7px; font-size: 13px">Items</p>
+              <div class="g" style="gap: 9px">
+                <div
+                  class="g"
+                  style="grid-template-columns: 1fr 64px 96px 30px; gap: 10px; align-items: center"
+                >
+                  <div class="in">Oak dining table</div>
+                  <div class="in num">1</div>
+                  <div class="in num">$4,850.00</div>
+                  <svg
+                    class="m"
+                    width="14"
+                    height="14"
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    aria-hidden="true"
+                    style="flex: none"
+                  >
+                    <path d="M4 4l8 8M12 4l-8 8"></path>
+                  </svg>
+                </div>
+                <div
+                  class="g"
+                  style="grid-template-columns: 1fr 64px 96px 30px; gap: 10px; align-items: center"
+                >
+                  <div class="in">Oak bench</div>
+                  <div class="in num">2</div>
+                  <div class="in num">$640.00</div>
+                  <svg
+                    class="m"
+                    width="14"
+                    height="14"
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    aria-hidden="true"
+                    style="flex: none"
+                  >
+                    <path d="M4 4l8 8M12 4l-8 8"></path>
+                  </svg>
+                </div>
+              </div>
+              <p style="margin: 10px 0 0"><span class="sbn">Add an item</span></p>
+              <div class="lt r sb" style="margin-top: 22px; padding-top: 18px">
+                <span class="no">Fix the 2 errors above.</span
+                ><span class="r" style="gap: 8px"
+                  ><span class="sbn">Reset</span><span class="pb">Place order</span></span
+                >
+              </div>
+            </div>
+            <div class="a ll f0" style="left: 620px; right: 0; top: 0; bottom: 0; padding: 26px">
+              <h4>The model, as you type</h4>
+              <pre style="padding-top: 14px">{
+  <i class="t">"customer"</i>: <i class="t">"Harlow and Reyes"</i>,
+  <i class="t">"email"</i>: <i class="t">"orders@harlow"</i>,
+  <i class="t">"delivery"</i>: <i class="t">"2027-01-09"</i>,
+  <i class="t">"address"</i>: { <i class="t">"city"</i>: <i class="t">"Vancouver"</i> },
+  <i class="t">"items"</i>: [
+    { <i class="t">"name"</i>: <i class="t">"Oak dining table"</i>, <i class="t">"qty"</i>: <i class="n">1</i> },
+    { <i class="t">"name"</i>: <i class="t">"Oak bench"</i>, <i class="t">"qty"</i>: <i class="n">2</i> }
+  ]
+}</pre>
+              <h4 style="padding-top: 30px">The state of the form</h4>
+              <div class="r mo" style="gap: 7px; padding-top: 12px; font-size: 12px">
+                <span
+                  class="m"
+                  style="
+                    flex: 1;
+                    text-align: center;
+                    padding: 7px 0;
+                    border-radius: 8px;
+                    box-shadow: inset 0 0 0 1px var(--fl2);
+                  "
+                  >clean</span
+                ><span
+                  class="m"
+                  style="
+                    flex: 1;
+                    text-align: center;
+                    padding: 7px 0;
+                    border-radius: 8px;
+                    box-shadow: inset 0 0 0 1px var(--fl2);
+                  "
+                  >dirty</span
+                ><span
+                  class="q"
+                  style="
+                    flex: 1;
+                    text-align: center;
+                    padding: 7px 0;
+                    border-radius: 8px;
+                    background: var(--no);
+                    color: var(--f1);
+                  "
+                  >invalid</span
+                ><span
+                  class="m"
+                  style="
+                    flex: 1;
+                    text-align: center;
+                    padding: 7px 0;
+                    border-radius: 8px;
+                    box-shadow: inset 0 0 0 1px var(--fl2);
+                  "
+                  >submitting</span
+                >
+              </div>
+              <p class="s" style="margin: 16px 0 0; line-height: 1.5">
+                Focus moved to Email, the first field with an error. A screen reader reads the label
+                and the error.
+              </p>
+            </div>
+          </div>
+          <span class="tg tl_" style="top: 88px; height: 24px"><code>&lt;f.Field&gt;</code></span
+          ><span class="wire" style="left: 192px; top: 100px; width: 38px"></span
+          ><span class="pin" style="left: 226px; top: 96px"></span
+          ><span class="tg tl_" style="top: 229px; height: 24px"><code>@validator</code></span
+          ><span class="wire" style="left: 192px; top: 241px; width: 22px"></span
+          ><span class="pin" style="left: 210px; top: 237px"></span
+          ><span class="tg tl_" style="top: 288px; height: 24px"><code>&lt;f.List&gt;</code></span
+          ><span class="wire" style="left: 192px; top: 300px; width: 38px"></span
+          ><span class="pin" style="left: 226px; top: 296px"></span
+          ><span class="tg tl_" style="top: 472px; height: 24px"><code>&lt;f.Errors&gt;</code></span
+          ><span class="wire" style="left: 192px; top: 484px; width: 22px"></span
+          ><span class="pin" style="left: 210px; top: 480px"></span
+          ><span class="tg tr_" style="top: 339px; height: 24px"><code>f.state.status</code></span
+          ><span class="wire" style="left: 1220px; top: 351px; width: 28px"></span
+          ><span class="pin" style="left: 1216px; top: 347px"></span
+          ><span class="tg tr_" style="top: 472px; height: 24px"><code>&lt;f.Submit&gt;</code></span
+          ><span class="wire" style="left: 792px; top: 484px; width: 456px"></span
+          ><span class="pin" style="left: 788px; top: 480px"></span>
+        </div>
+      </div>
+      <main id="main">
+        <section class="px scn" id="why">
+          <h2>
+            Formwright writes the ten parts of an accessible field<a
+              class="section-link"
+              href="#why"
+              aria-label="Link to “Formwright writes the ten parts of an accessible field”"
+              >#</a
+            >
+          </h2>
+          <p class="sub">
+            An accessible field needs a label tied to its input. It needs a hint and an error region
+            that describe the input. It needs <code>aria-invalid</code> at the right moment. It
+            needs a value that binds one way and writes back on change. It also needs dirty state
+            that knows what "unchanged" was. Formwright does all of it from a model path.
+          </p>
+          <div class="win p2 versus">
+            <div>
+              <h3 class="bar">By hand, for every field</h3>
+              <pre><code class="language-handlebars">&lt;label for="email-input"&gt;Email&lt;/label&gt;
 &lt;input
   id="email-input"
   type="email"
@@ -185,10 +346,10 @@
 &lt;ul id="email-errors" aria-live="polite"&gt;
   {{#each this.errors.email as |e|}}&lt;li&gt;{{e}}&lt;/li&gt;{{/each}}
 &lt;/ul&gt;</code></pre>
-          </article>
-          <article>
-            <header><strong>With Formwright</strong></header>
-            <pre><code class="language-handlebars">&lt;Form @model={{this.user}} @validator={{userSchema}} as |f|&gt;
+            </div>
+            <div>
+              <h3 class="bar">With Formwright</h3>
+              <pre><code class="language-handlebars">&lt;Form @model={{this.user}} @validator={{userSchema}} as |f|&gt;
   &lt;f.Field
     @for="email"
     @control="email"
@@ -197,85 +358,67 @@
   /&gt;
   &lt;f.Submit /&gt;
 &lt;/Form&gt;</code></pre>
-          </article>
-        </div>
+            </div>
+          </div>
 
-        <div class="features">
-          <article>
-            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M9 12l2 2 4-4" />
-              <path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z" />
-            </svg>
-            <h3>Any validator</h3>
-            <p>
-              Pass a zod, valibot or ArkType schema, any schema that implements Standard Schema, or
-              a plain function. Each issue shows on the field at its path.
-            </p>
-          </article>
-          <article>
-            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-              <ellipse cx="12" cy="6" rx="8" ry="3" />
-              <path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6" />
-              <path d="M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6" />
-            </svg>
-            <h3>Any data layer</h3>
-            <p>
-              Plain objects and <code>@tracked</code> classes work with no configuration, and reset
-              is built in. Adapters add WarpDrive and ember-data (save, rollback, server errors) and
-              ember-changeset (edits buffered until a valid submit).
-            </p>
-            <p>
-              Each save gets an <code>Idempotency-Key</code>. With a server middleware, a retry
-              after a lost response saves one time.
-            </p>
-            <p><a href="#idempotency">Idempotent submits</a></p>
-          </article>
-          <article>
-            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-              <circle cx="12" cy="5" r="2" />
-              <path d="M5 9l7 1 7-1M12 10v5l-3 6M12 15l3 6" />
-            </svg>
-            <h3>Accessible by default</h3>
-            <p>
-              Labels, legends for groups, <code>aria-describedby</code>, live error regions, and
-              focus on the first invalid field. Every test runs axe. Every built-in string,
-              accessible names included, goes through your app's translator.
-            </p>
-            <p>
-              <a href="guide/accessibility/overview.md">Accessibility</a> ·
-              <a href="guide/internationalization/translation.md">Internationalization</a> ·
-              <a href="guide/going-further/button-icons.md">Button icons</a>
-            </p>
-          </article>
-          <article>
-            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M4 20h4l10-10-4-4L4 16z" />
-              <path d="M13 7l4 4" />
-            </svg>
-            <h3>Inline editing</h3>
-            <p>
-              Click a value to edit it in place, or in a native <code>popover</code> anchored with
-              CSS. Confirm with ✓. Cancel with Esc. You do not need a positioning library.
-            </p>
-          </article>
-        </div>
-      </section>
+          <div class="win pn p2 features">
+            <div>
+              <h3>Any validator</h3>
+              <p>
+                Pass a zod, valibot or ArkType schema, any schema that implements Standard Schema,
+                or a plain function. Each issue shows on the field at its path.
+              </p>
+            </div>
+            <div>
+              <h3>Any data layer</h3>
+              <p>
+                Plain objects and <code>@tracked</code> classes work with no configuration, and
+                reset is built in. Adapters add WarpDrive and ember-data (save, rollback, server
+                errors) and ember-changeset (edits buffered until a valid submit).
+              </p>
+              <p>
+                Each save gets an <code>Idempotency-Key</code>. With a server middleware, a retry
+                after a lost response saves one time.
+              </p>
+              <p><a href="#idempotency">Idempotent submits</a></p>
+            </div>
+            <div>
+              <h3>Accessible by default</h3>
+              <p>
+                Labels, legends for groups, <code>aria-describedby</code>, live error regions, and
+                focus on the first invalid field. Every test runs axe. Every built-in string,
+                accessible names included, goes through your app's translator.
+              </p>
+              <p>
+                <a href="guide/accessibility/overview.md">Accessibility</a> ·
+                <a href="guide/internationalization/translation.md">Internationalization</a> ·
+                <a href="guide/going-further/button-icons.md">Button icons</a>
+              </p>
+            </div>
+            <div>
+              <h3>Inline editing</h3>
+              <p>
+                Click a value to edit it in place, or in a native <code>popover</code> anchored with
+                CSS. Confirm with ✓. Cancel with Esc. You do not need a positioning library.
+              </p>
+            </div>
+          </div>
+        </section>
 
-      <section id="usage">
-        <p class="eyebrow">Usage</p>
-        <h2>
-          Import Form into a .gts file<a
-            class="section-link"
-            href="#usage"
-            aria-label="Link to “Import Form into a .gts file”"
-            >#</a
-          >
-        </h2>
-        <p>
-          Import <code>Form</code> into a <code>.gts</code> template. Fields, nested forms and
-          buttons come from the form itself, already bound to it.
-        </p>
-        <pre><code class="language-typescript">import { Form } from '@ember-formwright/ember'
+        <section class="px scn" id="usage">
+          <h2>
+            Import Form into a .gts file<a
+              class="section-link"
+              href="#usage"
+              aria-label="Link to “Import Form into a .gts file”"
+              >#</a
+            >
+          </h2>
+          <p class="sub">
+            Import <code>Form</code> into a <code>.gts</code> template. Fields, nested forms and
+            buttons come from the form itself, already bound to it.
+          </p>
+          <pre><code class="language-typescript">import { Form } from '@ember-formwright/ember'
 import '@ember-formwright/ember/theme.css' // optional
 
 &lt;template&gt;
@@ -293,21 +436,21 @@ import '@ember-formwright/ember/theme.css' // optional
     {{#if f.state.isDirty}}Unsaved changes{{/if}}
   &lt;/Form&gt;
 &lt;/template&gt;</code></pre>
-        <p>
-          Built-in controls: <code>input</code>, <code>email</code>, <code>password</code>,
-          <code>search</code>, <code>tel</code>, <code>url</code>, <code>number</code>,
-          <code>range</code>, <code>color</code>, <code>date</code>, <code>datetime</code>,
-          <code>time</code>, <code>textarea</code>, <code>select</code>, <code>radio</code>,
-          <code>checkbox</code>, <code>checkbox-group</code> and <code>currency</code> (formatted
-          with <code>Intl</code>). Pass any component to <code>@control</code>, or register one by
-          name. Searchable selects, date pickers, phone numbers, file uploads and rich text come
-          from <a href="#controls">add-on packages</a>, one library each.
-        </p>
-        <p>
-          Layouts change a field's structure, not its connections. Set <code>@layout</code> on a
-          form or a field. Or write your own layout from parts that are already connected:
-        </p>
-        <pre><code class="language-handlebars">&lt;Form @model={{@member}} @layout="horizontal" as |f|&gt;
+          <p>
+            Built-in controls: <code>input</code>, <code>email</code>, <code>password</code>,
+            <code>search</code>, <code>tel</code>, <code>url</code>, <code>number</code>,
+            <code>range</code>, <code>color</code>, <code>date</code>, <code>datetime</code>,
+            <code>time</code>, <code>textarea</code>, <code>select</code>, <code>radio</code>,
+            <code>checkbox</code>, <code>checkbox-group</code> and <code>currency</code> (formatted
+            with <code>Intl</code>). Pass any component to <code>@control</code>, or register one by
+            name. Searchable selects, date pickers, phone numbers, file uploads and rich text come
+            from <a href="#controls">add-on packages</a>, one library each.
+          </p>
+          <p>
+            Layouts change a field's structure, not its connections. Set <code>@layout</code> on a
+            form or a field. Or write your own layout from parts that are already connected:
+          </p>
+          <pre><code class="language-handlebars">&lt;Form @model={{@member}} @layout="horizontal" as |f|&gt;
   &lt;f.Field @for="name" @label="Name" /&gt;
   &lt;f.Field @for="agree" @control="checkbox" @label="I agree" @layout="checkbox-after" /&gt;
   &lt;Actions&gt;
@@ -315,20 +458,21 @@ import '@ember-formwright/ember/theme.css' // optional
     &lt;:right&gt;&lt;f.Button @onClick={{this.delete}}&gt;Delete&lt;/f.Button&gt;&lt;/:right&gt;
   &lt;/Actions&gt;
 &lt;/Form&gt;</code></pre>
-        <h3>Or copy the source in</h3>
-        <p>
-          As with shadcn, you can own the code. <code>npx ember-formwright add select</code> copies
-          the source of the Select control into your app, so that you can change it. It also copies
-          the two files that the Select imports. The copy still uses the Formwright theme, and
-          <code>SelectHarness</code> still tests it.
-        </p>
-        <div class="grid">
-          <pre><code class="language-bash"># Copy it in
+          <h3>Or copy the source in</h3>
+          <p>
+            As with shadcn, you can own the code.
+            <code>npx ember-formwright add select</code> copies the source of the Select control
+            into your app, so that you can change it. It also copies the two files that the Select
+            imports. The copy still uses the Formwright theme, and <code>SelectHarness</code> still
+            tests it.
+          </p>
+          <div class="pair">
+            <pre><code class="language-bash"># Copy it in
 $ npx ember-formwright add select
 Created app/formwright/controls/select.gts
 Created app/formwright/controls/signature.ts
 Created app/formwright/controls/options.ts</code></pre>
-          <pre><code class="language-typescript">// Your copy, tested by the same harness
+            <pre><code class="language-typescript">// Your copy, tested by the same harness
 import Select from 'my-app/formwright/controls/select'
 import { FormHarness, SelectHarness, field } from '@ember-formwright/test-support'
 
@@ -339,14 +483,14 @@ class SignupForm extends FormHarness {
 }
 
 await new SignupForm().plan.select('team')</code></pre>
-        </div>
-        <p>
-          <code>npx ember-formwright add form</code> copies the Form, its fields and the built-in
-          controls. The CLI installs the npm packages that the copies import. To update a copy, run
-          <code>add</code> again. It shows what changed, and updates the copies that you did not
-          change. It never overwrites your edits without asking.
-        </p>
-        <div class="grid">
+          </div>
+          <p>
+            <code>npx ember-formwright add form</code> copies the Form, its fields and the built-in
+            controls. The CLI installs the npm packages that the copies import. To update a copy,
+            run <code>add</code> again. It shows what changed, and updates the copies that you did
+            not change. It never overwrites your edits without asking.
+          </p>
+
           <pre><code class="language-bash">npx ember-formwright add select              # copy it in
 npx ember-formwright add select --diff       # later: what changed
 npx ember-formwright add select --overwrite  # take the new version</code></pre>
@@ -355,36 +499,35 @@ npx ember-formwright add select --overwrite  # take the new version</code></pre>
   "path": "app/formwright",
   "files": { "controls/select.gts": "e996…" }
 }</code></pre>
-        </div>
-        <p>
-          The guide's <a href="guide/getting-started/copy.md">Copy the source</a> page has the
-          options and the update steps.
-        </p>
-        <p>
-          <a href="guide/" role="button">Read the guide</a>&nbsp; Every control, option and hook,
-          with live, tested examples.
-        </p>
-      </section>
 
-      <section id="types">
-        <p class="eyebrow">Types</p>
-        <h2>
-          Typed by your model, down to the nested path<a
-            class="section-link"
-            href="#types"
-            aria-label="Link to “Typed by your model, down to the nested path”"
-            >#</a
-          >
-        </h2>
-        <p>
-          With Glint, a form takes its types from its <code>@model</code>. Every
-          <code>@for</code> must be a real path. Nested forms check against their own model. Each
-          field's value and <code>@format</code> take the type at its path. Its
-          <code>@control</code> must store what the path holds, and the field takes only that
-          control's args. A typo is a build error, not a blank field in production.
-        </p>
-        <div class="grid">
-          <pre><code class="language-typescript">import { tracked } from '@glimmer/tracking'
+          <p>
+            The guide's <a href="guide/getting-started/copy.md">Copy the source</a> page has the
+            options and the update steps.
+          </p>
+          <p>
+            <a href="guide/" class="b1">Read the guide</a> Every control, option and hook, with
+            live, tested examples.
+          </p>
+        </section>
+
+        <section class="px scn" id="types">
+          <h2>
+            Typed by your model, down to the nested path<a
+              class="section-link"
+              href="#types"
+              aria-label="Link to “Typed by your model, down to the nested path”"
+              >#</a
+            >
+          </h2>
+          <p class="sub">
+            With Glint, a form takes its types from its <code>@model</code>. Every
+            <code>@for</code> must be a real path. Nested forms check against their own model. Each
+            field's value and <code>@format</code> take the type at its path. Its
+            <code>@control</code> must store what the path holds, and the field takes only that
+            control's args. A typo is a build error, not a blank field in production.
+          </p>
+          <div class="pair">
+            <pre><code class="language-typescript">import { tracked } from '@glimmer/tracking'
 import type { TOC } from '@ember/component/template-only'
 import { Form } from '@ember-formwright/ember'
 
@@ -408,7 +551,7 @@ export const OrderForm: TOC&lt;{ Args: { order: Order } }&gt; = &lt;template&gt;
     &lt;/f.Form&gt;
   &lt;/Form&gt;
 &lt;/template&gt;</code></pre>
-          <pre><code class="language-plaintext">$ ember-tsc --noEmit
+            <pre><code class="language-plaintext">$ ember-tsc --noEmit
 
 order-form.gts(17,15): error TS2820: Type '"emial"' is not
   assignable to type '"email" | "seats" | "address" |
@@ -424,31 +567,33 @@ order-form.gts(19,28): error TS2322: Type '"text"' is not
 
 order-form.gts(21,17): error TS2322: Type '"email"' is not
   assignable to type '"city"'.</code></pre>
-        </div>
-        <p>
-          Errors and hooks follow the same model. <code>ErrorMap&lt;Order&gt;</code> takes only
-          Order's paths, and <code>@onChange(path, value)</code> types <code>value</code> by
-          <code>path</code>. Loosely typed models (<code>any</code>, or a
-          <code>Record&lt;string, unknown&gt;</code>) accept any path, as before.
-        </p>
-      </section>
+          </div>
+          <p>
+            Errors and hooks follow the same model. <code>ErrorMap&lt;Order&gt;</code> takes only
+            Order's paths, and <code>@onChange(path, value)</code> types <code>value</code> by
+            <code>path</code>. Loosely typed models (<code>any</code>, or a
+            <code>Record&lt;string, unknown&gt;</code>) accept any path, as before.
+          </p>
+        </section>
 
-      <section id="validation">
-        <p class="eyebrow">Validation</p>
-        <h2>
-          Bring the schema you already have<a
-            class="section-link"
-            href="#validation"
-            aria-label="Link to “Bring the schema you already have”"
-            >#</a
-          >
-        </h2>
-        <p>
-          Validation runs on submit. After a failed submit, it runs again on every change, so each
-          error clears when the user fixes it. Nested forms validate with their root.
-        </p>
-        <div class="grid">
-          <pre><code class="language-typescript">import { z } from 'zod'
+        <section class="px scn" id="validation">
+          <div class="side flip">
+            <div>
+              <h2>
+                Bring the schema you already have<a
+                  class="section-link"
+                  href="#validation"
+                  aria-label="Link to “Bring the schema you already have”"
+                  >#</a
+                >
+              </h2>
+              <p class="sub">
+                Validation runs on submit. After a failed submit, it runs again on every change, so
+                each error clears when the user fixes it. Nested forms validate with their root.
+              </p>
+            </div>
+            <div class="stack">
+              <pre><code class="language-typescript">import { z } from 'zod'
 
 export const userSchema = z.object({
   email: z.string().email('That email looks off'),
@@ -457,7 +602,7 @@ export const userSchema = z.object({
   }),
 })
 // "address.city" errors show on &lt;f.Field @for="address.city"&gt;</code></pre>
-          <pre><code class="language-typescript">// Or a function: return messages by path.
+              <pre><code class="language-typescript">// Or a function: return messages by path.
 // The empty path is for form-level errors.
 const validator = (user: User) =&gt; ({
   ...(user.password !== user.confirm &amp;&amp; {
@@ -465,36 +610,36 @@ const validator = (user: User) =&gt; ({
   }),
   ...(user.banned &amp;&amp; { '': ['This account is locked'] }),
 })</code></pre>
-        </div>
-      </section>
+            </div>
+          </div>
+        </section>
 
-      <section id="schema-forms">
-        <p class="eyebrow">Schema forms</p>
-        <h2>
-          A whole form from a JSON Schema<a
-            class="section-link"
-            href="#schema-forms"
-            aria-label="Link to “A whole form from a JSON Schema”"
-            >#</a
-          >
-        </h2>
-        <p>
-          Give <code>&lt;SchemaForm&gt;</code> a JSON Schema from your API, OpenAPI or
-          <a href="https://ember-workbench.dev/millwork/">Millwork</a>. It renders a field for each
-          property, a nested form for each object and a list for each array of objects. The schema
-          is also the validator. It runs with no <code>eval</code>, so it works under a strict
-          Content Security Policy.
-        </p>
-        <p>
-          The form follows the logic of the schema:
-          <code>if</code>/<code>then</code>/<code>else</code>, <code>dependentRequired</code>,
-          <code>dependentSchemas</code>, and a branch picker for <code>oneOf</code> and
-          <code>anyOf</code>. Hints under <code>x-formwright</code> set labels, order and controls.
-          A block field replaces one generated field. With Joinery registered, each field uses the
-          Joinery control.
-        </p>
-        <div class="grid">
-          <pre><code class="language-typescript">const checkout = {
+        <section class="px scn" id="schema-forms">
+          <h2>
+            A whole form from a JSON Schema<a
+              class="section-link"
+              href="#schema-forms"
+              aria-label="Link to “A whole form from a JSON Schema”"
+              >#</a
+            >
+          </h2>
+          <p class="sub">
+            Give <code>&lt;SchemaForm&gt;</code> a JSON Schema from your API, OpenAPI or
+            <a href="https://ember-workbench.dev/millwork/">Millwork</a>. It renders a field for
+            each property, a nested form for each object and a list for each array of objects. The
+            schema is also the validator. It runs with no <code>eval</code>, so it works under a
+            strict Content Security Policy.
+          </p>
+          <p>
+            The form follows the logic of the schema:
+            <code>if</code>/<code>then</code>/<code>else</code>, <code>dependentRequired</code>,
+            <code>dependentSchemas</code>, and a branch picker for <code>oneOf</code> and
+            <code>anyOf</code>. Hints under <code>x-formwright</code> set labels, order and
+            controls. A block field replaces one generated field. With Joinery registered, each
+            field uses the Joinery control.
+          </p>
+          <div class="pair">
+            <pre><code class="language-typescript">const checkout = {
   type: 'object',
   required: ['country'],
   properties: {
@@ -508,7 +653,7 @@ const validator = (user: User) =&gt; ({
     gift: { properties: { message: { type: 'string' } } },
   },
 }</code></pre>
-          <pre><code class="language-handlebars">&lt;SchemaForm
+            <pre><code class="language-handlebars">&lt;SchemaForm
   @schema={{checkout}}
   @model={{@order}}
   @onSubmit={{@save}}
@@ -517,182 +662,193 @@ as |s|&gt;
   &lt;s.Field @for="zip" @label="ZIP code"
     @hint="Five digits." /&gt;
 &lt;/SchemaForm&gt;</code></pre>
-        </div>
-        <p>
-          Try it below: pick a plan, a country and a payment type. Then read
-          <a href="guide/schema-forms/overview.md">Schema forms</a> in the guide.
-        </p>
-        <div class="demo-window full">
-          <div class="chrome" aria-hidden="true">
-            <i></i><i></i><i></i><span>A checkout form from one JSON Schema</span>
           </div>
-          <iframe
-            src="stories/?jig-canvas&amp;story=Formwright%2FSchema%20forms%2FLogic"
-            title="A schema form, live"
-            loading="lazy"
-          ></iframe>
-        </div>
-      </section>
+          <p>
+            Try it below: pick a plan, a country and a payment type. Then read
+            <a href="guide/schema-forms/overview.md">Schema forms</a> in the guide.
+          </p>
+          <div class="demo-box">
+            <iframe
+              data-site-demo
+              src="stories/?jig-canvas&amp;story=Formwright%2FSchema%20forms%2FLogic"
+              title="A schema form, live"
+              loading="lazy"
+            ></iframe>
+          </div>
+        </section>
 
-      <section id="states">
-        <p class="eyebrow">States</p>
-        <h2>
-          Four form states, with any data layer<a
-            class="section-link"
-            href="#states"
-            aria-label="Link to “Four form states, with any data layer”"
-            >#</a
-          >
-        </h2>
-        <p>
-          Every form is <code>clean</code>, <code>dirty</code>, <code>invalid</code> or
-          <code>submitting</code>. You can read the status as <code>f.state.status</code>, style it
-          with <code>[data-status]</code> and assert it with the harness. Plain objects, WarpDrive
-          records and ember-changeset changesets all run the same machine. Only the place where
-          pending changes live is different.
-          <a href="guide/going-further/changesets.md#one-state-machine-three-data-layers"
-            >Watch it run, step by step.</a
-          >
-        </p>
-        <ul class="state-machine" aria-label="The form's transitions">
-          <li>
-            <span>Save</span> <code>clean</code> → <code>dirty</code> → <code>submitting</code> →
-            <code>clean</code>
-          </li>
-          <li>
-            <span>Invalid</span> <code>dirty</code> → <code>invalid</code> → (fix) →
-            <code>dirty</code>
-          </li>
-          <li><span>Save fails</span> <code>submitting</code> → <code>dirty</code></li>
-          <li>
-            <span>Reset</span> <code>dirty</code> or <code>invalid</code> → <code>clean</code>
-          </li>
-        </ul>
-        <p>
-          A <a href="https://ember-workbench.dev/switchyard/">Switchyard</a> statechart runs
-          underneath. A submit moves through <code>idle</code> → <code>validating</code> →
-          <code>saving</code> on events (<code>submit</code>, <code>invalid</code>,
-          <code>save</code>, <code>saved</code>, <code>failed</code>, <code>reset</code>). A
-          parallel region records a failed validation. Each field runs its own machine
-          (<code>edit</code>, <code>change</code>, <code>commit</code>, <code>cancel</code>) for
-          values that wait for ✓. The status is a
-          <a href="https://ember-workbench.dev/real-enums/">real-enums</a> enum. So you ask it a
-          question, and you do not compare strings:
-        </p>
-        <pre><code class="language-handlebars">{{#if f.state.status.isSubmitting}}Saving…{{/if}}
+        <section class="px scn" id="states">
+          <h2>
+            Four form states, with any data layer<a
+              class="section-link"
+              href="#states"
+              aria-label="Link to “Four form states, with any data layer”"
+              >#</a
+            >
+          </h2>
+          <p class="sub">
+            Every form is <code>clean</code>, <code>dirty</code>, <code>invalid</code> or
+            <code>submitting</code>. You can read the status as <code>f.state.status</code>, style
+            it with <code>[data-status]</code> and assert it with the harness. Plain objects,
+            WarpDrive records and ember-changeset changesets all run the same machine. Only the
+            place where pending changes live is different.
+            <a href="guide/going-further/changesets.md#one-state-machine-three-data-layers"
+              >Watch it run, step by step.</a
+            >
+          </p>
+          <ul class="win pn p2 state-machine" aria-label="The form's transitions">
+            <li>
+              <h3>Save</h3>
+              <p>
+                <code>clean</code> → <code>dirty</code> → <code>submitting</code> →
+                <code>clean</code>
+              </p>
+            </li>
+            <li>
+              <h3>Invalid</h3>
+              <p>
+                <code>dirty</code> → <code>invalid</code> → (fix) →
+                <code>dirty</code>
+              </p>
+            </li>
+            <li>
+              <h3>Save fails</h3>
+              <p><code>submitting</code> → <code>dirty</code></p>
+            </li>
+            <li>
+              <h3>Reset</h3>
+              <p><code>dirty</code> or <code>invalid</code> → <code>clean</code></p>
+            </li>
+          </ul>
+          <p>
+            A <a href="https://ember-workbench.dev/switchyard/">Switchyard</a> statechart runs
+            underneath. A submit moves through <code>idle</code> → <code>validating</code> →
+            <code>saving</code> on events (<code>submit</code>, <code>invalid</code>,
+            <code>save</code>, <code>saved</code>, <code>failed</code>, <code>reset</code>). A
+            parallel region records a failed validation. Each field runs its own machine
+            (<code>edit</code>, <code>change</code>, <code>commit</code>, <code>cancel</code>) for
+            values that wait for ✓. The status is a
+            <a href="https://ember-workbench.dev/real-enums/">real-enums</a> enum. So you ask it a
+            question, and you do not compare strings:
+          </p>
+          <pre><code class="language-handlebars">{{#if f.state.status.isSubmitting}}Saving…{{/if}}
 {{#if f.state.status.isInvalid}}Fix the errors above.{{/if}}
 {{#if f.state.status.isNotSubmitting}}&lt;f.Reset /&gt;{{/if}}
 
 {{! in a layout: a value held for ✓ or ✕ }}
 {{#if @field.status.isPending}}Press Enter to apply{{/if}}</code></pre>
-        <div class="overflow-auto">
-          <table class="striped">
-            <thead>
-              <tr>
-                <th scope="col">You</th>
-                <th scope="col">Status</th>
-                <th scope="col">Default (plain objects)</th>
-                <th scope="col">WarpDrive</th>
-                <th scope="col">ember-changeset</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <th scope="row">Edit a field</th>
-                <td><code>dirty</code></td>
-                <td>The model changes; the form keeps each field's baseline.</td>
-                <td>The record's attribute changes, and the record is dirty.</td>
-                <td>The changeset holds the edit; the model is untouched.</td>
-              </tr>
-              <tr>
-                <th scope="row">Submit, invalid</th>
-                <td><code>invalid</code></td>
-                <td colspan="3">
-                  Nothing saves. Errors show on their fields, and focus moves to the first invalid
-                  field. The form re-validates on every change.
-                </td>
-              </tr>
-              <tr>
-                <th scope="row">Submit, valid</th>
-                <td><code>submitting</code> → <code>clean</code></td>
-                <td><code>model.save()</code>, then a new baseline.</td>
-                <td><code>record.save()</code>.</td>
-                <td><code>changeset.save()</code> applies, then saves the model.</td>
-              </tr>
-              <tr>
-                <th scope="row">The save fails</th>
-                <td><code>dirty</code></td>
-                <td>The model keeps the edit; the baseline does not move.</td>
-                <td>Server errors show on their fields.</td>
-                <td>The model goes back to its old values; the edit stays in the changeset.</td>
-              </tr>
-              <tr>
-                <th scope="row">Reset</th>
-                <td><code>clean</code></td>
-                <td>The form writes the baseline back.</td>
-                <td><code>record.rollbackAttributes()</code>.</td>
-                <td><code>changeset.rollback()</code>.</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
+          <div class="tbl">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">You</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Default (plain objects)</th>
+                  <th scope="col">WarpDrive</th>
+                  <th scope="col">ember-changeset</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row">Edit a field</th>
+                  <td><code>dirty</code></td>
+                  <td>The model changes; the form keeps each field's baseline.</td>
+                  <td>The record's attribute changes, and the record is dirty.</td>
+                  <td>The changeset holds the edit; the model is untouched.</td>
+                </tr>
+                <tr>
+                  <th scope="row">Submit, invalid</th>
+                  <td><code>invalid</code></td>
+                  <td colspan="3">
+                    Nothing saves. Errors show on their fields, and focus moves to the first invalid
+                    field. The form re-validates on every change.
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row">Submit, valid</th>
+                  <td><code>submitting</code> → <code>clean</code></td>
+                  <td><code>model.save()</code>, then a new baseline.</td>
+                  <td><code>record.save()</code>.</td>
+                  <td><code>changeset.save()</code> applies, then saves the model.</td>
+                </tr>
+                <tr>
+                  <th scope="row">The save fails</th>
+                  <td><code>dirty</code></td>
+                  <td>The model keeps the edit; the baseline does not move.</td>
+                  <td>Server errors show on their fields.</td>
+                  <td>The model goes back to its old values; the edit stays in the changeset.</td>
+                </tr>
+                <tr>
+                  <th scope="row">Reset</th>
+                  <td><code>clean</code></td>
+                  <td>The form writes the baseline back.</td>
+                  <td><code>record.rollbackAttributes()</code>.</td>
+                  <td><code>changeset.rollback()</code>.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
 
-      <section id="changesets">
-        <p class="eyebrow">Changesets</p>
-        <h2>
-          Edits stay private until they save<a
-            class="section-link"
-            href="#changesets"
-            aria-label="Link to “Edits stay private until they save”"
-            >#</a
-          >
-        </h2>
-        <p>
-          Give the form an ember-changeset changeset, and the model changes only on a valid submit.
-          Changeset validations show on their fields. Reset drops the pending edits. A failed save
-          leaves the model as it was.
-          <a href="guide/going-further/changesets.md">Set it up in three steps</a>. Then
-          <a href="guide/going-further/changesets.md#one-state-machine-three-data-layers"
-            >see commit and rollback run</a
-          >, inline and in a form, with WarpDrive or ember-changeset.
-        </p>
-        <div class="grid">
-          <pre><code class="language-bash">npm i @ember-formwright/changeset ember-changeset</code></pre>
-          <pre><code class="language-typescript">// One validator per field: true, or the message
+        <section class="px scn" id="changesets">
+          <div class="side">
+            <div>
+              <h2>
+                Edits stay private until they save<a
+                  class="section-link"
+                  href="#changesets"
+                  aria-label="Link to “Edits stay private until they save”"
+                  >#</a
+                >
+              </h2>
+              <p class="sub">
+                Give the form an ember-changeset changeset, and the model changes only on a valid
+                submit. Changeset validations show on their fields. Reset drops the pending edits. A
+                failed save leaves the model as it was.
+                <a href="guide/going-further/changesets.md">Set it up in three steps</a>. Then
+                <a href="guide/going-further/changesets.md#one-state-machine-three-data-layers"
+                  >see commit and rollback run</a
+                >, inline and in a form, with WarpDrive or ember-changeset.
+              </p>
+            </div>
+            <div class="stack">
+              <pre><code class="language-bash">npm i @ember-formwright/changeset ember-changeset</code></pre>
+              <pre><code class="language-typescript">// One validator per field: true, or the message
 export const UserValidations = {
   email: (_key: string, value: unknown) =&gt;
     String(value).includes('@') || 'Enter an email',
 }</code></pre>
-        </div>
-        <pre><code class="language-handlebars">&lt;Form @model={{changeset @user UserValidations}}
+
+              <pre><code class="language-handlebars">&lt;Form @model={{changeset @user UserValidations}}
   @adapter={{changesetAdapter}} @validator={{changesetValidator}} as |f|&gt;
   &lt;f.Field @for="email" @label="Email" /&gt;
   &lt;f.Submit /&gt; &lt;f.Reset /&gt;
 &lt;/Form&gt;</code></pre>
-      </section>
+            </div>
+          </div>
+        </section>
 
-      <section id="idempotency">
-        <p class="eyebrow">Works on</p>
-        <h2>
-          A retry saves one time on Node, Rails, Django, Laravel, Spring Boot, ASP.NET Core and Go<a
-            class="section-link"
-            href="#idempotency"
-            aria-label="Link to “A retry saves one time on Node, Rails, Django, Laravel, Spring Boot, ASP.NET Core and Go”"
-            >#</a
-          >
-        </h2>
-        <p>
-          A save is a POST or a PATCH. When the network loses the response, the user submits again.
-          Then the server can save two orders or take two payments. Formwright gives each save an
-          <code>Idempotency-Key</code>, and a retry of the same data sends the same key. A
-          middleware on your server runs the first request one time and saves its response. A retry
-          gets the saved response, and the handler does not run again. Choose your framework or your
-          store.
-        </p>
-        <!-- workbench-works-on: written by scripts/workbench-works-on/works-on.mjs; do not edit -->
-        <!-- prettier-ignore -->
-        <div class="wo" data-works-on="ember-formwright" style="--wo-accent:light-dark(#4f46e5,#a5b4fc)">
+        <section class="px scn" id="idempotency">
+          <h2>
+            A retry saves one time, in seven languages<a
+              class="section-link"
+              href="#idempotency"
+              aria-label="Link to “A retry saves one time, in seven languages”"
+              >#</a
+            >
+          </h2>
+          <p class="sub">
+            A save is a POST or a PATCH. When the network loses the response, the user submits
+            again. Then the server can save two orders or take two payments. Formwright gives each
+            save an
+            <code>Idempotency-Key</code>, and a retry of the same data sends the same key. A
+            middleware on your server runs the first request one time and saves its response. A
+            retry gets the saved response, and the handler does not run again. Choose your framework
+            or your store.
+          </p>
+          <!-- workbench-works-on: written by scripts/workbench-works-on/works-on.mjs; do not edit -->
+          <!-- prettier-ignore -->
+          <div class="wo" data-works-on="ember-formwright" style="--wo-accent:light-dark(#4f46e5,#a5b4fc)">
 <nav class="wo-rack" aria-label="The hosts of Formwright">
 <div class="wo-shelf">
 <p class="wo-shelf-label"><span>TypeScript middlewares</span><span>7</span></p>
@@ -1125,9 +1281,8 @@ builder.Services.AddEntityFrameworkIdempotencyStore&lt;IdempotencyDbContext&gt;(
 </section>
 </div>
 </div>
-        <!-- /workbench-works-on -->
-        <article>
-          <header><strong>In the form</strong></header>
+          <!-- /workbench-works-on -->
+          <h3>In the form</h3>
           <pre><code class="language-typescript">import { idempotencyHeaders, type SaveContext } from '@ember-formwright/ember'
 
 // The form gives each save its key. A retry gets the same key.
@@ -1138,101 +1293,103 @@ save = async (order: Order, { idempotencyKey }: SaveContext) =&gt; {
     body: JSON.stringify(order),
   })
 }</code></pre>
-        </article>
-        <p>
-          With WarpDrive or ember-data, <code>warpDriveAdapter</code> sends the key for you. A
-          changed field, a reset or a successful save gives the next save a new key. When a key
-          comes back with different data, <code>&lt;f.Errors&gt;</code> asks the user to submit
-          again.
-        </p>
-        <p>
-          The middleware is ready for seven languages. Each one passes the same conformance suite of
-          38 HTTP cases. CI tests each one on the two newest major versions of its framework and of
-          its language. Each one has a memory store for tests, a Redis store and a SQL store.
-        </p>
-        <div class="overflow-auto">
-          <table class="striped">
-            <thead>
-              <tr>
-                <th scope="col">Language</th>
-                <th scope="col">Frameworks</th>
-                <th scope="col">Package</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <th scope="row">TypeScript</th>
-                <td>Hono, Next.js, Express, Koa, Fastify, NestJS, Bun, Deno, Cloudflare Workers</td>
-                <td>
-                  <code>@ember-formwright/idempotency</code>, and <code>idempotency-next</code>,
-                  <code>-express</code>, <code>-koa</code>, <code>-fastify</code> and
-                  <code>-nest</code>
-                </td>
-              </tr>
-              <tr>
-                <th scope="row">Ruby</th>
-                <td>Rails, and each Rack app: Sinatra, Hanami, Roda</td>
-                <td>gem <code>formwright-idempotency</code></td>
-              </tr>
-              <tr>
-                <th scope="row">Python</th>
-                <td>Django, FastAPI, Starlette, Flask</td>
-                <td>PyPI <code>formwright-idempotency</code></td>
-              </tr>
-              <tr>
-                <th scope="row">PHP</th>
-                <td>Laravel, Symfony</td>
-                <td>
-                  Packagist <code>formwright/idempotency-laravel</code> and
-                  <code>formwright/idempotency-symfony</code>
-                </td>
-              </tr>
-              <tr>
-                <th scope="row">Java</th>
-                <td>Spring Boot</td>
-                <td>Maven <code>formwright-idempotency-spring-boot-starter</code></td>
-              </tr>
-              <tr>
-                <th scope="row">C#</th>
-                <td>ASP.NET Core</td>
-                <td>NuGet <code>Formwright.Idempotency</code></td>
-              </tr>
-              <tr>
-                <th scope="row">Go</th>
-                <td>net/http, Gin, Echo</td>
-                <td><code>github.com/ember-workbench/ember-formwright/go/idempotency</code></td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        <p>
-          <a href="guide/going-further/idempotency.md" role="button"
-            >Read about idempotent submits</a
-          >&nbsp; Then <a href="guide/going-further/idempotency-servers.md">set up your server</a>
-          in a few lines.
-        </p>
-      </section>
 
-      <section id="testing">
-        <p class="eyebrow">Testing</p>
-        <h2>
-          Test each form with a harness class<a
-            class="section-link"
-            href="#testing"
-            aria-label="Link to “Test each form with a harness class”"
-            >#</a
-          >
-        </h2>
-        <p>
-          Describe a form once as a harness class. Decorators declare its fields, each with the
-          harness for its control, and its nested forms. Each harness lasts for the whole test. It
-          looks up the DOM live, so it still works after a re-render. For a custom control, subclass
-          <code>FieldHarness</code>, as <code>PowerSelectHarness</code> does. The harnesses are
-          <a href="https://ember-workbench.dev/harnessed/">Harnessed</a> component harnesses, so
-          they take <code>should</code> assertions.
-        </p>
-        <div class="grid">
-          <pre><code class="language-typescript">import {
+          <p>
+            With WarpDrive or ember-data, <code>warpDriveAdapter</code> sends the key for you. A
+            changed field, a reset or a successful save gives the next save a new key. When a key
+            comes back with different data, <code>&lt;f.Errors&gt;</code> asks the user to submit
+            again.
+          </p>
+          <p>
+            The middleware is ready for seven languages. Each one passes the same conformance suite
+            of 38 HTTP cases. CI tests each one on the two newest major versions of its framework
+            and of its language. Each one has a memory store for tests, a Redis store and a SQL
+            store.
+          </p>
+          <div class="tbl">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Language</th>
+                  <th scope="col">Frameworks</th>
+                  <th scope="col">Package</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row">TypeScript</th>
+                  <td>
+                    Hono, Next.js, Express, Koa, Fastify, NestJS, Bun, Deno, Cloudflare Workers
+                  </td>
+                  <td>
+                    <code>@ember-formwright/idempotency</code>, and <code>idempotency-next</code>,
+                    <code>-express</code>, <code>-koa</code>, <code>-fastify</code> and
+                    <code>-nest</code>
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row">Ruby</th>
+                  <td>Rails, and each Rack app: Sinatra, Hanami, Roda</td>
+                  <td>gem <code>formwright-idempotency</code></td>
+                </tr>
+                <tr>
+                  <th scope="row">Python</th>
+                  <td>Django, FastAPI, Starlette, Flask</td>
+                  <td>PyPI <code>formwright-idempotency</code></td>
+                </tr>
+                <tr>
+                  <th scope="row">PHP</th>
+                  <td>Laravel, Symfony</td>
+                  <td>
+                    Packagist <code>formwright/idempotency-laravel</code> and
+                    <code>formwright/idempotency-symfony</code>
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row">Java</th>
+                  <td>Spring Boot</td>
+                  <td>Maven <code>formwright-idempotency-spring-boot-starter</code></td>
+                </tr>
+                <tr>
+                  <th scope="row">C#</th>
+                  <td>ASP.NET Core</td>
+                  <td>NuGet <code>Formwright.Idempotency</code></td>
+                </tr>
+                <tr>
+                  <th scope="row">Go</th>
+                  <td>net/http, Gin, Echo</td>
+                  <td><code>github.com/ember-workbench/ember-formwright/go/idempotency</code></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            <a href="guide/going-further/idempotency.md" class="b1">Read about idempotent submits</a
+            >&nbsp; Then <a href="guide/going-further/idempotency-servers.md">set up your server</a>
+            in a few lines.
+          </p>
+        </section>
+
+        <section class="px scn" id="testing">
+          <h2>
+            Test each form with a harness class<a
+              class="section-link"
+              href="#testing"
+              aria-label="Link to “Test each form with a harness class”"
+              >#</a
+            >
+          </h2>
+          <p class="sub">
+            Describe a form once as a harness class. Decorators declare its fields, each with the
+            harness for its control, and its nested forms. Each harness lasts for the whole test. It
+            looks up the DOM live, so it still works after a re-render. For a custom control,
+            subclass
+            <code>FieldHarness</code>, as <code>PowerSelectHarness</code> does. The harnesses are
+            <a href="https://ember-workbench.dev/harnessed/">Harnessed</a> component harnesses, so
+            they take <code>should</code> assertions.
+          </p>
+          <div class="pair">
+            <pre><code class="language-typescript">import {
   FormHarness, InputHarness, SelectHarness,
   CheckboxGroupHarness, CheckboxHarness, field, form,
 } from '@ember-formwright/test-support'
@@ -1250,7 +1407,7 @@ export class SignupForm extends FormHarness {
   @field(CheckboxHarness) declare terms: CheckboxHarness
   @form(AddressForm) declare address: AddressForm
 }</code></pre>
-          <pre><code class="language-typescript">test('signing up', async function () {
+            <pre><code class="language-typescript">test('signing up', async function () {
   await render(&lt;template&gt;&lt;Signup /&gt;&lt;/template&gt;)
   const signup = new SignupForm()
 
@@ -1265,140 +1422,150 @@ export class SignupForm extends FormHarness {
   ])
   await signup.terms.read('isInvalid').should.be.true()
 })</code></pre>
-        </div>
-        <div class="overflow-auto">
-          <table class="striped selector-list">
-            <thead>
-              <tr>
-                <th scope="col">Selector</th>
-                <th scope="col">On</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <th scope="row"><code>data-test-fw-form="signup"</code></th>
-                <td>
-                  The <code>&lt;form&gt;</code>, or a nested form's <code>&lt;fieldset&gt;</code>
-                </td>
-              </tr>
-              <tr>
-                <th scope="row"><code>data-test-fw-field="address.city"</code></th>
-                <td>
-                  A field, by model path. <code>items[0].name</code> normalizes to
-                  <code>items.0.name</code>.
-                </td>
-              </tr>
-              <tr>
-                <th scope="row"><code>data-test-fw-path="signup.address.city"</code></th>
-                <td>The same field, from the root form</td>
-              </tr>
-              <tr>
-                <th scope="row"><code>data-test-fw-type="select"</code></th>
-                <td>The control a field uses; the harness picks a driver from it</td>
-              </tr>
-              <tr>
-                <th scope="row">
-                  <code>-label</code> <code>-hint</code> <code>-error</code> <code>-option</code>
-                  <code>-submit</code> <code>-reset</code> <code>-commit</code> <code>-cancel</code>
-                  <code>-display</code>
-                </th>
-                <td>The parts of a field and form</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        <p>
-          To test more than forms, or the same page under Playwright and Cypress, use
-          <a href="https://ember-workbench.dev/harnessed/">harnessed</a>. It runs one harness class
-          in jsdom, a real browser and Ember.
-        </p>
-      </section>
+          </div>
+          <div class="tbl">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Selector</th>
+                  <th scope="col">On</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row"><code>data-test-fw-form="signup"</code></th>
+                  <td>
+                    The <code>&lt;form&gt;</code>, or a nested form's <code>&lt;fieldset&gt;</code>
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>data-test-fw-field="address.city"</code></th>
+                  <td>
+                    A field, by model path. <code>items[0].name</code> normalizes to
+                    <code>items.0.name</code>.
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>data-test-fw-path="signup.address.city"</code></th>
+                  <td>The same field, from the root form</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>data-test-fw-type="select"</code></th>
+                  <td>The control a field uses; the harness picks a driver from it</td>
+                </tr>
+                <tr>
+                  <th scope="row">
+                    <code>-label</code> <code>-hint</code> <code>-error</code> <code>-option</code>
+                    <code>-submit</code> <code>-reset</code> <code>-commit</code>
+                    <code>-cancel</code>
+                    <code>-display</code>
+                  </th>
+                  <td>The parts of a field and form</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            To test more than forms, or the same page under Playwright and Cypress, use
+            <a href="https://ember-workbench.dev/harnessed/">harnessed</a>. It runs one harness
+            class in jsdom, a real browser and Ember.
+          </p>
+        </section>
 
-      <section id="controls">
-        <p class="eyebrow">Controls</p>
-        <h2>
-          More controls, one package each<a
-            class="section-link"
-            href="#controls"
-            aria-label="Link to “More controls, one package each”"
-            >#</a
-          >
-        </h2>
-        <p>
-          Each add-on wraps one well-kept library and registers a control name. It also ships a
-          harness for tests and a stylesheet that follows the Formwright theme. Install the ones
-          that you use. Labels, errors, <code>aria-invalid</code>, reset, inline editing and
-          callouts work as they do for every other field. The screenshots below come from the
-          guide's live examples, next to the model that they edit.
-        </p>
-        <p>
-          <a href="https://ember-workbench.dev/ember-joinery/">Joinery</a>, shadcn/ui for Ember, can
-          style the whole form. It puts Formwright's fields in its own inputs, selects and date
-          pickers through <code>@ember-joinery/formwright</code>.
-        </p>
-        <p>
-          To spread a form over steps, see the guide of
-          <a href="https://ember-workbench.dev/switchyard/">switchyard</a>. It builds a signup
-          wizard on Formwright. Each step is a state. Guards decide when the user can press Next.
-          Edit returns to the step that you left.
-        </p>
-        <div class="addon-gallery">
-          <figure>
-            <img
-              src="img/addon-date-picker.png"
-              alt="A check-in date picker and a stay date range. The range's calendar is open on November 2026, with the 12th to the 16th highlighted. Next to them, the model holds ISO dates."
-              width="750"
-              height="513"
-              loading="lazy"
-            />
-            <figcaption>
-              <strong>Date pickers</strong> <code>@ember-formwright/power-calendar</code>
-              <span
-                ><code>date-picker</code> and <code>date-range</code>, stored as ISO dates.</span
-              >
-            </figcaption>
-          </figure>
-          <figure>
-            <img
-              src="img/addon-phone.png"
-              alt="Three phone fields: a US number, a UK mobile and a French office number. Each number shows formatted as typed. Next to them, the model holds E.164 numbers."
-              width="750"
-              height="426"
-              loading="lazy"
-            />
-            <figcaption>
-              <strong>Phone numbers</strong> <code>@ember-formwright/maskito/phone</code>
-              <span>Masked per country as you type, stored as E.164.</span>
-            </figcaption>
-          </figure>
-          <figure>
-            <img
-              src="img/addon-file-upload.png"
-              alt="A résumé drop zone with one PDF, and a work samples drop zone with a PNG and a PDF. Each file shows its size and a remove button."
-              width="750"
-              height="514"
-              loading="lazy"
-            />
-            <figcaption>
-              <strong>File uploads</strong> <code>@ember-formwright/file-upload</code>
-              <span>Drop zones, file lists, and uploads with progress.</span>
-            </figcaption>
-          </figure>
-          <figure>
-            <img
-              src="img/addon-rich-text.png"
-              alt="A rich-text editor with a toolbar of bold, italic, strike, headings, lists, quote, undo and redo. The editor holds a heading, a paragraph and a bulleted list. Next to it, the model holds its HTML."
-              width="750"
-              height="483"
-              loading="lazy"
-            />
-            <figcaption>
-              <strong>Rich text</strong> <code>@ember-formwright/tiptap</code>
-              <span>A Tiptap editor with a toolbar, stored as HTML or JSON.</span>
-            </figcaption>
-          </figure>
-        </div>
-        <pre><code class="language-typescript">// app/app.ts: register what you installed
+        <section class="px scn" id="controls">
+          <h2>
+            More controls, one package each<a
+              class="section-link"
+              href="#controls"
+              aria-label="Link to “More controls, one package each”"
+              >#</a
+            >
+          </h2>
+          <p class="sub">
+            Each add-on wraps one well-kept library and registers a control name. It also ships a
+            harness for tests and a stylesheet that follows the Formwright theme. Install the ones
+            that you use. Labels, errors, <code>aria-invalid</code>, reset, inline editing and
+            callouts work as they do for every other field. The screenshots below come from the
+            guide's live examples, next to the model that they edit.
+          </p>
+          <p>
+            <a href="https://ember-workbench.dev/ember-joinery/">Joinery</a>, shadcn/ui for Ember,
+            can style the whole form. It puts Formwright's fields in its own inputs, selects and
+            date pickers through <code>@ember-joinery/formwright</code>.
+          </p>
+          <p>
+            To spread a form over steps, see the guide of
+            <a href="https://ember-workbench.dev/switchyard/">switchyard</a>. It builds a signup
+            wizard on Formwright. Each step is a state. Guards decide when the user can press Next.
+            Edit returns to the step that you left.
+          </p>
+          <div class="pics p2">
+            <figure class="pic">
+              <div>
+                <img
+                  src="img/addon-date-picker.png"
+                  alt="A check-in date picker and a stay date range. The range's calendar is open on November 2026, with the 12th to the 16th highlighted. Next to them, the model holds ISO dates."
+                  width="750"
+                  height="513"
+                  loading="lazy"
+                />
+              </div>
+              <figcaption>
+                Date pickers
+                <p><code>@ember-formwright/power-calendar</code></p>
+                <p><code>date-picker</code> and <code>date-range</code>, stored as ISO dates.</p>
+              </figcaption>
+            </figure>
+            <figure class="pic">
+              <div>
+                <img
+                  src="img/addon-phone.png"
+                  alt="Three phone fields: a US number, a UK mobile and a French office number. Each number shows formatted as typed. Next to them, the model holds E.164 numbers."
+                  width="750"
+                  height="426"
+                  loading="lazy"
+                />
+              </div>
+              <figcaption>
+                Phone numbers
+                <p><code>@ember-formwright/maskito/phone</code></p>
+                <p>Masked per country as you type, stored as E.164.</p>
+              </figcaption>
+            </figure>
+            <figure class="pic">
+              <div>
+                <img
+                  src="img/addon-file-upload.png"
+                  alt="A résumé drop zone with one PDF, and a work samples drop zone with a PNG and a PDF. Each file shows its size and a remove button."
+                  width="750"
+                  height="514"
+                  loading="lazy"
+                />
+              </div>
+              <figcaption>
+                File uploads
+                <p><code>@ember-formwright/file-upload</code></p>
+                <p>Drop zones, file lists, and uploads with progress.</p>
+              </figcaption>
+            </figure>
+            <figure class="pic">
+              <div>
+                <img
+                  src="img/addon-rich-text.png"
+                  alt="A rich-text editor with a toolbar of bold, italic, strike, headings, lists, quote, undo and redo. The editor holds a heading, a paragraph and a bulleted list. Next to it, the model holds its HTML."
+                  width="750"
+                  height="483"
+                  loading="lazy"
+                />
+              </div>
+              <figcaption>
+                Rich text
+                <p><code>@ember-formwright/tiptap</code></p>
+                <p>A Tiptap editor with a toolbar, stored as HTML or JSON.</p>
+              </figcaption>
+            </figure>
+          </div>
+          <pre><code class="language-typescript">// app/app.ts: register what you installed
 import { registerPowerCalendarControls } from '@ember-formwright/power-calendar'
 import { registerPhoneControl } from '@ember-formwright/maskito/phone'
 import { registerFileUploadControls } from '@ember-formwright/file-upload'
@@ -1408,7 +1575,7 @@ registerPowerCalendarControls() // @control="date-picker" and "date-range"
 registerPhoneControl() // @control="phone"
 registerFileUploadControls() // @control="file" and "files"
 registerTiptapControl() // @control="rich-text"</code></pre>
-        <pre><code class="language-handlebars">&lt;f.Field @for="stay" @control="date-range" @label="Stay" @min={{today}} /&gt;
+          <pre><code class="language-handlebars">&lt;f.Field @for="stay" @control="date-range" @label="Stay" @min={{today}} /&gt;
 &lt;f.Field @for="phone" @control="phone" @label="Phone" as |field|&gt;
   &lt;field.Control @country="GB" /&gt;
 &lt;/f.Field&gt;
@@ -1416,207 +1583,297 @@ registerTiptapControl() // @control="rich-text"</code></pre>
   &lt;field.Control @accept="image/*" @upload={{this.uploadAvatar}} /&gt;
 &lt;/f.Field&gt;
 &lt;f.Field @for="body" @control="rich-text" @label="Body" @required={{true}} /&gt;</code></pre>
-        <p>
-          <a href="guide/controls/date-picker.md">Date picker</a> ·
-          <a href="guide/controls/phone.md">Phone</a> ·
-          <a href="guide/controls/file-upload.md">File upload</a> ·
-          <a href="guide/controls/rich-text.md">Rich text</a>: every argument, with live, tested
-          examples.
-        </p>
-      </section>
+          <p>
+            <a href="guide/controls/date-picker.md">Date picker</a> ·
+            <a href="guide/controls/phone.md">Phone</a> ·
+            <a href="guide/controls/file-upload.md">File upload</a> ·
+            <a href="guide/controls/rich-text.md">Rich text</a>: every argument, with live, tested
+            examples.
+          </p>
+        </section>
 
-      <section id="adapters">
-        <p class="eyebrow">Adapters</p>
-        <h2>
-          Small packages for the rest of your stack<a
-            class="section-link"
-            href="#adapters"
-            aria-label="Link to “Small packages for the rest of your stack”"
-            >#</a
-          >
-        </h2>
-        <p>
-          The core edits any object. Each adapter is a few dozen lines, so you can read it and write
-          your own.
-        </p>
-        <div class="overflow-auto">
-          <table class="striped">
-            <thead>
-              <tr>
-                <th scope="col">Package</th>
-                <th scope="col">What it adds</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <th scope="row"><code>@ember-formwright/warp-drive</code></th>
-                <td>
-                  WarpDrive and ember-data records: <code>save()</code> on submit and
-                  <code>rollbackAttributes()</code> on reset. Server errors show on their fields.
-                  New nested records save with their parent. <code>idempotentAdapter</code> sends
-                  the <code>Idempotency-Key</code> of the form.
-                </td>
-              </tr>
-              <tr>
-                <th scope="row"><code>@ember-formwright/changeset</code></th>
-                <td>
-                  ember-changeset: edits stay in the changeset until a valid submit applies and
-                  saves them. Changeset validations show on their fields. Reset is
-                  <code>changeset.rollback()</code>, so the model never gets a half-made edit.
-                </td>
-              </tr>
-              <tr>
-                <th scope="row"><code>@ember-formwright/millwork</code></th>
-                <td>
-                  <a href="https://ember-workbench.dev/millwork/">Millwork</a> shapes: nested paths
-                  such as <code>items.0.sku</code> and dirty state from <code>isDirty</code>. Reset
-                  calls <code>rollback()</code>, one nested shape at a time.
-                </td>
-              </tr>
-              <tr>
-                <th scope="row"><code>@ember-formwright/json-schema</code></th>
-                <td>
-                  <code>SchemaForm</code> and <code>SchemaFields</code>: a form from a JSON Schema,
-                  with its logic. <code>jsonSchema()</code>: a JSON Schema validator for any form,
-                  with no <code>eval</code>.
-                </td>
-              </tr>
-              <tr>
-                <th scope="row"><code>@ember-formwright/real-enums</code></th>
-                <td>
-                  <a href="https://ember-workbench.dev/real-enums/">real-enums</a> classes as
-                  <code>@options</code>, filtered with <code>enumOptions</code>, stored as members
-                  or raw strings, shown with their labels. Install <code>@real-enums/core</code> for
-                  the enum classes.
-                </td>
-              </tr>
-              <tr>
-                <th scope="row"><code>@ember-formwright/maskito</code></th>
-                <td>
-                  A <code>masked</code> control that uses Maskito: cards, dates, anything with a
-                  shape. Also <code>phone</code>, from <code>@ember-formwright/maskito/phone</code>:
-                  masked per country, stored as E.164.
-                </td>
-              </tr>
-              <tr>
-                <th scope="row"><code>@ember-formwright/power-select</code></th>
-                <td>
-                  <code>power-select</code> and <code>power-select-multiple</code> controls on
-                  ember-power-select: search, async options, chips, with a harness for tests.
-                </td>
-              </tr>
-              <tr>
-                <th scope="row"><code>@ember-formwright/power-calendar</code></th>
-                <td>
-                  <code>date-picker</code> and <code>date-range</code> on ember-power-calendar,
-                  storing ISO dates or <code>Date</code>s, with no moment or luxon to install.
-                </td>
-              </tr>
-              <tr>
-                <th scope="row"><code>@ember-formwright/file-upload</code></th>
-                <td>
-                  <code>file</code> and <code>files</code> on ember-file-upload: a drop zone, a list
-                  of the chosen files, and optional uploads with progress.
-                </td>
-              </tr>
-              <tr>
-                <th scope="row"><code>@ember-formwright/tiptap</code></th>
-                <td>
-                  A <code>rich-text</code> control on Tiptap, with a toolbar, storing HTML or JSON.
-                </td>
-              </tr>
-              <tr>
-                <th scope="row"><code>@ember-formwright/layouts</code></th>
-                <td>
-                  <code>horizontal</code>, <code>compact</code> and
-                  <code>checkbox-after</code> field layouts, and an <code>Actions</code> bar for the
-                  form's buttons. Or write your own. A layout arranges parts that are already
-                  connected, so it cannot break accessibility or the test selectors.
-                </td>
-              </tr>
-              <tr>
-                <th scope="row"><code>@ember-formwright/test-support</code></th>
-                <td>The form harnesses above, with drivers you can extend for custom controls.</td>
-              </tr>
-              <tr>
-                <th scope="row"><code>ember-formwright</code></th>
-                <td>
-                  A CLI that copies the source of the components into your app, as shadcn/ui does:
-                  <code>npx ember-formwright add form</code>. You own the copies, and
-                  <code>add</code> again updates them.
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        <div class="install-block">
-          <pre><code class="language-typescript">// app/app.ts: every form edits WarpDrive records
+        <section class="px scn" id="adapters">
+          <h2>
+            Small packages for the rest of your stack<a
+              class="section-link"
+              href="#adapters"
+              aria-label="Link to “Small packages for the rest of your stack”"
+              >#</a
+            >
+          </h2>
+          <p class="sub">
+            The core edits any object. Each adapter is a few dozen lines, so you can read it and
+            write your own.
+          </p>
+          <div class="tbl">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Package</th>
+                  <th scope="col">What it adds</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row"><code>@ember-formwright/warp-drive</code></th>
+                  <td>
+                    WarpDrive and ember-data records: <code>save()</code> on submit and
+                    <code>rollbackAttributes()</code> on reset. Server errors show on their fields.
+                    New nested records save with their parent. <code>idempotentAdapter</code> sends
+                    the <code>Idempotency-Key</code> of the form.
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>@ember-formwright/changeset</code></th>
+                  <td>
+                    ember-changeset: edits stay in the changeset until a valid submit applies and
+                    saves them. Changeset validations show on their fields. Reset is
+                    <code>changeset.rollback()</code>, so the model never gets a half-made edit.
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>@ember-formwright/millwork</code></th>
+                  <td>
+                    <a href="https://ember-workbench.dev/millwork/">Millwork</a> shapes: nested
+                    paths such as <code>items.0.sku</code> and dirty state from
+                    <code>isDirty</code>. Reset calls <code>rollback()</code>, one nested shape at a
+                    time.
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>@ember-formwright/json-schema</code></th>
+                  <td>
+                    <code>SchemaForm</code> and <code>SchemaFields</code>: a form from a JSON
+                    Schema, with its logic. <code>jsonSchema()</code>: a JSON Schema validator for
+                    any form, with no <code>eval</code>.
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>@ember-formwright/real-enums</code></th>
+                  <td>
+                    <a href="https://ember-workbench.dev/real-enums/">real-enums</a> classes as
+                    <code>@options</code>, filtered with <code>enumOptions</code>, stored as members
+                    or raw strings, shown with their labels. Install
+                    <code>@real-enums/core</code> for the enum classes.
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>@ember-formwright/maskito</code></th>
+                  <td>
+                    A <code>masked</code> control that uses Maskito: cards, dates, anything with a
+                    shape. Also <code>phone</code>, from
+                    <code>@ember-formwright/maskito/phone</code>: masked per country, stored as
+                    E.164.
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>@ember-formwright/power-select</code></th>
+                  <td>
+                    <code>power-select</code> and <code>power-select-multiple</code> controls on
+                    ember-power-select: search, async options, chips, with a harness for tests.
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>@ember-formwright/power-calendar</code></th>
+                  <td>
+                    <code>date-picker</code> and <code>date-range</code> on ember-power-calendar,
+                    storing ISO dates or <code>Date</code>s, with no moment or luxon to install.
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>@ember-formwright/file-upload</code></th>
+                  <td>
+                    <code>file</code> and <code>files</code> on ember-file-upload: a drop zone, a
+                    list of the chosen files, and optional uploads with progress.
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>@ember-formwright/tiptap</code></th>
+                  <td>
+                    A <code>rich-text</code> control on Tiptap, with a toolbar, storing HTML or
+                    JSON.
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>@ember-formwright/layouts</code></th>
+                  <td>
+                    <code>horizontal</code>, <code>compact</code> and
+                    <code>checkbox-after</code> field layouts, and an <code>Actions</code> bar for
+                    the form's buttons. Or write your own. A layout arranges parts that are already
+                    connected, so it cannot break accessibility or the test selectors.
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>@ember-formwright/test-support</code></th>
+                  <td>
+                    The form harnesses above, with drivers you can extend for custom controls.
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>ember-formwright</code></th>
+                  <td>
+                    A CLI that copies the source of the components into your app, as shadcn/ui does:
+                    <code>npx ember-formwright add form</code>. You own the copies, and
+                    <code>add</code> again updates them.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="install-block">
+            <pre><code class="language-typescript">// app/app.ts: every form edits WarpDrive records
 import { setDefaultAdapter } from '@ember-formwright/ember'
 import { warpDriveAdapter } from '@ember-formwright/warp-drive'
 
 setDefaultAdapter(warpDriveAdapter)</code></pre>
-        </div>
-        <pre><code class="language-handlebars">{{! options straight from a real-enums class }}
+          </div>
+          <pre><code class="language-handlebars">{{! options straight from a real-enums class }}
 &lt;f.Field @for="state" @control="radio" @label="State"
   @options={{enumOptions OrderState except=(array OrderState.Cancelled)}} /&gt;</code></pre>
-        <pre><code class="language-handlebars">{{! a searchable select, options from your API }}
+          <pre><code class="language-handlebars">{{! a searchable select, options from your API }}
 &lt;f.Field @for="owner" @control="power-select" @label="Owner" @format={{userName}} as |field|&gt;
   &lt;field.Control @search={{searchUsers}} @searchEnabled={{true}} /&gt;
 &lt;/f.Field&gt;</code></pre>
-      </section>
+        </section>
 
-      <section id="demo">
-        <p class="eyebrow">Demo</p>
-        <h2>
-          The live demo<a class="section-link" href="#demo" aria-label="Link to “The live demo”"
-            >#</a
-          >
-        </h2>
-        <p>
-          This is the real addon, built from the repository's test app. Submit it empty. Fix the
-          errors one by one. Open the inline editor. Watch the model change on the right.
-        </p>
-        <p>
-          Each component and control also has a story in <a href="stories/">the stories page</a>,
-          made with <a href="https://ember-workbench.dev/jig/">Jig</a>. In a story, you can change
-          its arguments, see its callbacks and check its accessibility, one at a time.
-        </p>
-        <div class="demo-window full">
-          <div class="chrome" aria-hidden="true">
-            <i></i><i></i><i></i><span>ember-workbench.dev/formwright/demo</span>
+        <section class="px scn" id="install">
+          <div class="side">
+            <div>
+              <h2>
+                Install<a class="section-link" href="#install" aria-label="Link to “Install”">#</a>
+              </h2>
+              <p class="sub">
+                Install the package, or copy the source of the components in and own it. Add
+                <code>@ember-formwright/test-support</code> for harnesses, and an adapter if you use
+                one.
+              </p>
+            </div>
+            <div class="stack">
+              <pre><code class="language-bash">npm i @ember-formwright/ember
+npx ember-formwright add form</code></pre>
+              <p>
+                Formwright runs on Ember 6.12 LTS and 7. The first command adds the package. The
+                second command copies the source.
+              </p>
+            </div>
           </div>
-          <iframe src="demo/" title="Formwright live demo, full size" loading="lazy"></iframe>
-        </div>
-      </section>
+        </section>
+        <section class="px scn" id="demo">
+          <h2>
+            The live demo<a class="section-link" href="#demo" aria-label="Link to “The live demo”"
+              >#</a
+            >
+          </h2>
+          <p class="sub">
+            This is the real addon, built from the repository's test app. Submit it empty. Fix the
+            errors one by one. Open the inline editor. Watch the model change on the right.
+          </p>
+          <p>
+            Each component and control also has a story in <a href="stories/">the stories page</a>,
+            made with <a href="https://ember-workbench.dev/jig/">Jig</a>. In a story, you can change
+            its arguments, see its callbacks and check its accessibility, one at a time.
+          </p>
+          <div class="demo-box">
+            <iframe
+              data-site-demo
+              src="demo/"
+              title="Formwright live demo, full size"
+              loading="lazy"
+            ></iframe>
+          </div>
+        </section>
 
-      <section id="migrating">
-        <p class="eyebrow">Coming from ember-foxy-forms</p>
-        <h2>
-          Moving from ember-foxy-forms<a
-            class="section-link"
-            href="#migrating"
-            aria-label="Link to “Moving from ember-foxy-forms”"
-            >#</a
-          >
-        </h2>
-        <p>
-          Formwright keeps the idea of ember-foxy-forms and rebuilds it for modern Ember. It is a v2
-          addon in TypeScript with <code>.gts</code> components and named arguments only. It has no
-          runtime dependencies beyond <code>ember-modifier</code>. The
-          <a href="https://github.com/ember-workbench/ember-formwright/blob/main/MIGRATION.md"
-            >migration guide</a
-          >
-          maps every old component and argument to its replacement.
-        </p>
-      </section>
-    </main>
+        <section class="px scn" id="migrating">
+          <h2>
+            Moving from ember-foxy-forms<a
+              class="section-link"
+              href="#migrating"
+              aria-label="Link to “Moving from ember-foxy-forms”"
+              >#</a
+            >
+          </h2>
+          <p class="sub">
+            Formwright keeps the idea of ember-foxy-forms and rebuilds it for modern Ember. It is a
+            v2 addon in TypeScript with <code>.gts</code> components and named arguments only. It
+            has no runtime dependencies beyond <code>ember-modifier</code>. The
+            <a href="https://github.com/ember-workbench/ember-formwright/blob/main/MIGRATION.md"
+              >migration guide</a
+            >
+            maps every old component and argument to its replacement.
+          </p>
+        </section>
+        <section class="px scn">
+          <h2>Works well with</h2>
+          <div class="win">
+            <ul class="pn p4 rel">
+              <li>
+                <a href="https://ember-workbench.dev/joinery/"
+                  ><img
+                    src="https://ember-workbench.dev/images/logos/ember-joinery.svg"
+                    alt=""
+                    width="40"
+                    height="40"
+                    loading="lazy"
+                  /><span
+                    ><h3>Joinery</h3>
+                    <p>shadcn/ui components for Ember</p></span
+                  ></a
+                >
+              </li>
+              <li>
+                <a href="https://ember-workbench.dev/real-enums/"
+                  ><img
+                    src="https://ember-workbench.dev/images/logos/real-enums.svg"
+                    alt=""
+                    width="40"
+                    height="40"
+                    loading="lazy"
+                  /><span
+                    ><h3>Real Enums</h3>
+                    <p>API strings as enums with behaviour</p></span
+                  ></a
+                >
+              </li>
+              <li>
+                <a href="https://ember-workbench.dev/millwork/"
+                  ><img
+                    src="https://ember-workbench.dev/images/logos/millwork.svg"
+                    alt=""
+                    width="40"
+                    height="40"
+                    loading="lazy"
+                  /><span
+                    ><h3>Millwork</h3>
+                    <p>Money, dates and decimals as objects</p></span
+                  ></a
+                >
+              </li>
+              <li>
+                <a href="https://ember-workbench.dev/switchyard/"
+                  ><img
+                    src="https://ember-workbench.dev/images/logos/switchyard.svg"
+                    alt=""
+                    width="40"
+                    height="40"
+                    loading="lazy"
+                  /><span
+                    ><h3>Switchyard</h3>
+                    <p>Statecharts, written as classes</p></span
+                  ></a
+                >
+              </li>
+            </ul>
+          </div>
+        </section>
+      </main>
+    </div>
 
     <!-- workbench-footer: written by scripts/workbench-footer/footer.mjs; do not edit -->
     <!-- prettier-ignore -->
     <footer class="wb-footer">
 <div class="wb-inner">
 <div class="wb-row">
-<p class="wb-brand"><a class="wb-name" href="./"><img src="https://ember-workbench.dev/images/logos/ember-formwright.svg" alt="" width="24" height="24">Formwright</a> <span>MIT © <a class="wb-holder" href="https://joegaudet.com/"><img src="https://ember-workbench.dev/images/joe.webp" alt="" width="22" height="22">Joe Gaudet</a></span></p>
+<a class="wb-name" href="./"><img src="https://ember-workbench.dev/images/logos/ember-formwright.svg" alt="" width="30" height="30">Formwright</a>
 <ul class="wb-links">
 <li><a href="guide/">Guide</a></li>
 <li><a href="stories/">Stories</a></li>
@@ -1627,9 +1884,8 @@ setDefaultAdapter(warpDriveAdapter)</code></pre>
 <li><a href="https://github.com/ember-workbench/ember-formwright/blob/main/MIGRATION.md">Migration guide</a></li>
 <li><a href="https://github.com/ember-workbench/ember-formwright/blob/main/CONTRIBUTING.md">Contributing</a></li>
 </ul>
+<a class="wb-search" data-workbench-search="footer" href="https://ember-workbench.dev/?q=" aria-label="Search all the tools"><svg viewBox="0 0 22 22" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="9.5" cy="9.5" r="6.5"/><path d="M14.5 14.5 20 20"/></svg><span class="wb-search-label">Search</span><span class="wb-search-key" aria-hidden="true"></span></a>
 </div>
-<div class="wb-family">
-<a href="https://ember-workbench.dev/"><img src="https://ember-workbench.dev/images/logo.svg" alt="" width="16" height="16"> Part of Ember Workbench</a>
 <div class="wb-kinds">
 <div class="wb-kind"><span>Libraries</span>
 <ul class="wb-tools" data-kind="library">
@@ -1637,16 +1893,20 @@ setDefaultAdapter(warpDriveAdapter)</code></pre>
 <li><a href="https://ember-workbench.dev/formwright/" aria-current="page"><img src="https://ember-workbench.dev/images/logos/ember-formwright.svg" alt="" width="16" height="16">Formwright</a></li>
 <li><a href="https://ember-workbench.dev/lattice/"><img src="https://ember-workbench.dev/images/logos/ember-lattice.svg" alt="" width="16" height="16">Lattice</a></li>
 <li><a href="https://ember-workbench.dev/switchyard/"><img src="https://ember-workbench.dev/images/logos/switchyard.svg" alt="" width="16" height="16">Switchyard</a></li>
-<li><a href="https://ember-workbench.dev/truss/"><img src="https://ember-workbench.dev/images/logos/truss.svg" alt="" width="16" height="16">Truss</a></li>
 <li><a href="https://ember-workbench.dev/dovetail/"><img src="https://ember-workbench.dev/images/logos/dovetail.svg" alt="" width="16" height="16">Dovetail</a></li>
+<li><a href="https://ember-workbench.dev/ledger/"><img src="https://ember-workbench.dev/images/logos/ledger.svg" alt="" width="16" height="16">Ledger</a></li>
+<li><a href="https://ember-workbench.dev/inlay/"><img src="https://ember-workbench.dev/images/logos/inlay.svg" alt="" width="16" height="16">Inlay</a></li>
 <li><a href="https://ember-workbench.dev/real-enums/"><img src="https://ember-workbench.dev/images/logos/real-enums.svg" alt="" width="16" height="16">Real Enums</a></li>
 <li><a href="https://ember-workbench.dev/millwork/"><img src="https://ember-workbench.dev/images/logos/millwork.svg" alt="" width="16" height="16">Millwork</a></li>
+<li><a href="https://ember-workbench.dev/truss/"><img src="https://ember-workbench.dev/images/logos/truss.svg" alt="" width="16" height="16">Truss</a></li>
 <li><a href="https://ember-workbench.dev/veneer/"><img src="https://ember-workbench.dev/images/logos/veneer.svg" alt="" width="16" height="16">Veneer</a></li>
 <li><a href="https://ember-workbench.dev/marquetry/"><img src="https://ember-workbench.dev/images/logos/ember-marquetry.svg" alt="" width="16" height="16">Marquetry</a></li>
 <li><a href="https://ember-workbench.dev/meridian/"><img src="https://ember-workbench.dev/images/logos/meridian.svg" alt="" width="16" height="16">Meridian</a></li>
 <li><a href="https://ember-workbench.dev/spline/"><img src="https://ember-workbench.dev/images/logos/spline.svg" alt="" width="16" height="16">Spline</a></li>
 <li><a href="https://ember-workbench.dev/scribe/"><img src="https://ember-workbench.dev/images/logos/scribe.svg" alt="" width="16" height="16">Scribe</a></li>
 <li><a href="https://ember-workbench.dev/harnessed/"><img src="https://ember-workbench.dev/images/logos/harnessed.svg" alt="" width="16" height="16">Harnessed</a></li>
+<li><a href="https://ember-workbench.dev/foreman/"><img src="https://ember-workbench.dev/images/logos/foreman.svg" alt="" width="16" height="16">Foreman</a></li>
+<li><a href="https://ember-workbench.dev/biscuit/"><img src="https://ember-workbench.dev/images/logos/biscuit.svg" alt="" width="16" height="16">Biscuit</a></li>
 </ul>
 </div>
 <div class="wb-kind"><span>Apps</span>
@@ -1659,10 +1919,19 @@ setDefaultAdapter(warpDriveAdapter)</code></pre>
 <div class="wb-kind"><span>Tooling</span>
 <ul class="wb-tools" data-kind="tooling">
 <li><a href="https://ember-workbench.dev/jig/"><img src="https://ember-workbench.dev/images/logos/jig.svg" alt="" width="16" height="16">Jig</a></li>
+<li><a href="https://ember-workbench.dev/till/"><img src="https://ember-workbench.dev/images/logos/till.svg" alt="" width="16" height="16">Till</a></li>
+<li><a href="https://ember-workbench.dev/railyard/"><img src="https://ember-workbench.dev/images/logos/railyard.svg" alt="" width="16" height="16">Railyard</a></li>
 <li><a href="https://ember-workbench.dev/skillsaw/"><img src="https://ember-workbench.dev/images/logos/skillsaw.svg" alt="" width="16" height="16">Skillsaw</a></li>
 </ul>
 </div>
 </div>
+<div class="wb-end">
+<p class="wb-brand">MIT © <a class="wb-holder" href="https://joegaudet.com/"><img src="https://ember-workbench.dev/images/joe.webp" alt="" width="22" height="22">Joe Gaudet</a></p>
+<p class="wb-family"><a href="https://ember-workbench.dev/"><img src="https://ember-workbench.dev/images/logo.svg" alt="" width="16" height="16"> Part of Ember Workbench</a></p>
+<ul class="wb-links">
+<li><a href="https://ember-workbench.dev/status/">Status</a></li>
+<li><a href="https://ember-workbench.dev/knowledge-base/">Knowledge base</a></li>
+</ul>
 </div>
 </div>
 </footer>
@@ -1729,5 +1998,6 @@ setDefaultAdapter(warpDriveAdapter)</code></pre>
       crossorigin="anonymous"
     ></script>
     <script src="workbench-works-on.js" defer></script>
+    <script src="site.js" defer></script>
   </body>
 </html>

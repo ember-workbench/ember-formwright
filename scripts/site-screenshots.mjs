@@ -64,7 +64,7 @@ const browser = await chromium.launch()
 const page = await browser.newPage({
   viewport: { width: 1100, height: 900 },
   deviceScaleFactor: 2,
-  colorScheme: 'light',
+  colorScheme: 'dark',
 })
 
 for (const shot of SHOTS) {
