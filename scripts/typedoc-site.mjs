@@ -2,6 +2,8 @@
 //
 // - Each page gets the marketing site's link-preview card and JSON-LD, which TypeDoc has no
 //   option for (it writes the canonical link and sitemap itself, from hostedBaseUrl).
+// - Each page gets the header, the footer and the search that all Workbench sites share, from the
+//   kit in scripts/workbench-footer/. The symbol search of TypeDoc stays below the header.
 // - Members a class inherits from a dependency are dropped: every component extends Glimmer's
 //   `Component`, so each page would otherwise list `args`, `willDestroy` and the rest.
 // - "Defined in" points at the source. The Ember packages are documented from the declarations
@@ -15,9 +17,18 @@ import { existsSync, readFileSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 import { TraceMap, originalPositionFor } from '@jridgewell/trace-mapping'
 import { Converter, JSX, ReflectionKind } from 'typedoc'
+import { renderFooter, renderHeader } from './workbench-footer/footer.mjs'
 
 const SITE = 'https://ember-workbench.dev/formwright/'
 const CARD = `${SITE}social-card.png`
+
+const json = path => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'))
+const config = json('../workbench-footer.json')
+const family = json('./workbench-footer/family.json')
+
+/** The path of a page from the site root, and the path from the page back to the site root. */
+const place = url => ({ page: `api/${url}`, up: '../'.repeat(url.split('/').length) })
+const raw = html => JSX.createElement(JSX.Raw, { html })
 
 const fromDependency = reflection =>
   reflection.sources?.length > 0 &&
@@ -156,6 +167,17 @@ export function load(app) {
     -100,
   )
 
+  // The class tells the palette of the Workbench that the page has its own search, so the palette
+  // takes Ctrl+K and "/" from TypeDoc. TypeDoc keeps them where the palette does not load.
+  app.renderer.hooks.on('body.begin', context =>
+    raw(
+      `${renderHeader(config, family, place(context.page.url))}<span class="guide-search" hidden></span>`,
+    ),
+  )
+  app.renderer.hooks.on('body.end', context =>
+    raw(renderFooter(config, family, place(context.page.url))),
+  )
+
   app.renderer.hooks.on('head.end', context => {
     const base = app.options.getValue('hostedBaseUrl')
     const url = new URL(context.page.url.replace(/(^|\/)index\.html$/, '$1'), base).href
@@ -199,6 +221,11 @@ export function load(app) {
         href: `${SITE}llms.txt`,
         title: 'llms.txt',
       }),
+      raw(
+        // The site is dark. TypeDoc reads this key before it paints the page.
+        `<script>localStorage.setItem('tsd-theme', 'dark')</script>` +
+          `<link rel="stylesheet" href="${place(context.page.url).up}workbench-footer.css">`,
+      ),
       JSX.createElement(
         'script',
         { type: 'application/ld+json' },

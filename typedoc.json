@@ -32,11 +32,6 @@
   "hostedBaseUrl": "https://ember-workbench.dev/formwright/api/",
   "customCss": "docs/api.css",
   "favicon": "docs/site/favicon.svg",
-  "navigationLinks": {
-    "Home": "https://ember-workbench.dev/formwright/",
-    "Guide": "https://ember-workbench.dev/formwright/guide/",
-    "GitHub": "https://github.com/ember-workbench/ember-formwright"
-  },
   "excludeInternal": true,
   "excludePrivate": true,
   "treatWarningsAsErrors": true,
