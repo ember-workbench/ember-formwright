@@ -10,7 +10,9 @@ Each field's path must hold what its control stores (see
 | `@control`                                                     | Renders                                         | Stores                                                                 |
 | -------------------------------------------------------------- | ----------------------------------------------- | ---------------------------------------------------------------------- |
 | `input` (default), `email`, `password`, `url`, `tel`, `search` | `<input type="…">`                              | string                                                                 |
-| `date`, `datetime`, `time`                                     | `<input type="date">`, `datetime-local`, `time` | string (ISO)                                                           |
+| `date`                                                         | `<input type="date">`                           | string (`2026-01-31`)                                                  |
+| `datetime`                                                     | `<input type="datetime-local">`                 | string, in UTC (`2026-01-31T14:00:00Z`)                                |
+| `time`                                                         | `<input type="time">`                           | string, with an offset (`09:00:00-05:00`)                              |
 | `color`                                                        | `<input type="color">`                          | string (`#rrggbb`)                                                     |
 | `number`                                                       | `<input type="number">`                         | number, or `null` when empty                                           |
 | `range`                                                        | `<input type="range">`                          | number                                                                 |
@@ -24,6 +26,17 @@ Each field's path must hold what its control stores (see
 ## Text
 
 <Example @name="controls-text" @title="Text-like inputs" @noModel={{true}} />
+
+## Dates and times
+
+`datetime` stores a moment in UTC, and shows it in the time zone of the user. `time` stores the
+clock time and its offset. When the value has an offset, `time` keeps it. A new time gets the
+current offset of the user. These are the JSON Schema formats `date-time` and `time`.
+
+A stored value with no offset shows as it is. It gets an offset when the user changes it. `@min`
+and `@max` take the same forms as the value.
+
+An empty `date`, `datetime` or `time` stores an empty text.
 
 ## Numbers and money
 
