@@ -1,7 +1,7 @@
 import { module, test } from 'qunit'
 import { setupRenderingTest } from 'docs-app/tests/helpers'
 import { a11yAudit } from 'ember-a11y-testing/test-support'
-import { render } from '@ember/test-helpers'
+import { findAll, render } from '@ember/test-helpers'
 import { CommitFlow } from 'docs-app/components/commit-flow'
 import { CommitFlowHarness } from 'docs-app/tests/harnesses/commit-flow'
 
@@ -168,5 +168,17 @@ module('Integration | CommitFlow', function (hooks) {
     await flow.choose(['layer', 'warp-drive'])
     await flow.current.should.readAs('Clean')
     await flow.laneValue('field').should.readAs('Ada')
+  })
+
+  test('an arrow shows the move of the value between two lanes', async function (assert) {
+    const arrows = () => findAll('.flow-arrow').map(arrow => arrow.className)
+    await flow.choose(['scenario', 'failed'])
+    assert.deepEqual(arrows(), ['flow-arrow is-idle', 'flow-arrow is-idle'], 'none after the last')
+    await flow.next()
+    assert.deepEqual(arrows(), ['flow-arrow is-forward', 'flow-arrow is-idle'])
+    await flow.next()
+    assert.deepEqual(arrows(), ['flow-arrow is-idle', 'flow-arrow is-forward'])
+    await flow.next()
+    assert.deepEqual(arrows(), ['flow-arrow is-idle', 'flow-arrow is-back'], 'the save failed')
   })
 })

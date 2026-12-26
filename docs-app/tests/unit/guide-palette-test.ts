@@ -52,4 +52,23 @@ module('Unit | guide palette', function () {
       '/concepts/flags.md#setup-2',
     ])
   })
+
+  test('text before the first heading, code and h4 headings give no entry', function (assert) {
+    const page = [
+      'Before the title.',
+      '# Title',
+      '```md',
+      '## In a fence',
+      '```',
+      '#### Deep',
+      'x'.repeat(400),
+    ].join('\n')
+    const entries = entriesOf('a.md', page)
+    assert.deepEqual(
+      entries.map(entry => entry.title),
+      ['Title'],
+    )
+    assert.strictEqual(entries[0]!.text, `#### Deep ${'x'.repeat(290)}`, 'the first 300 letters')
+    assert.deepEqual(entriesOf('a.md', 'No heading.'), [])
+  })
 })
