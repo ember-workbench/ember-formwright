@@ -3,6 +3,6 @@
 module Formwright
   module Idempotency
     # The version of the gem.
-    VERSION = "0.1.0"
+    VERSION = "4.5.0"
   end
 end

@@ -6,7 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <Deterministic>true</Deterministic>
-    <Version>0.1.0</Version>
+    <Version>4.5.0</Version>
     <Authors>Joe Gaudet</Authors>
     <Company>Ember Workbench</Company>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
