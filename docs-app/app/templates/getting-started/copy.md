@@ -3,6 +3,9 @@
 Use the components from npm, or copy their source into your app and own it. The
 `ember-formwright` CLI copies a component, as the `add` command of shadcn/ui does.
 
+**Not on npm yet.** The `ember-formwright` package comes with the next release of Formwright. Until then, `npx` cannot
+find it.
+
 ```bash
 npx ember-formwright add form
 ```
