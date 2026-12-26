@@ -1,5 +1,5 @@
 import { module, test } from 'qunit'
-import { FieldHarness, FormHarness } from '@ember-formwright/test-support'
+import { FieldHarness, FormHarness, InputHarness } from '@ember-formwright/test-support'
 import { setupRenderingTest } from 'test-app/tests/helpers'
 import { render, blur, fillIn, focus } from '@ember/test-helpers'
 import Component from '@glimmer/component'
@@ -28,6 +28,9 @@ const SIZES = [
   { id: 'm', label: 'Medium' },
   { id: 'l', label: 'Large', disabled: true },
 ]
+
+/** `05:30` as minutes. */
+const toMinutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5))
 
 module('Integration | controls', function (hooks) {
   setupRenderingTest(hooks)
@@ -68,6 +71,83 @@ module('Integration | controls', function (hooks) {
       await field.controlAttribute('type').should.equal(type!)
       await field.read('type').should.equal(control!)
     }
+  })
+
+  test('datetime stores the moment in UTC, and shows it in the time zone of the user', async function (assert) {
+    const model = { at: '2026-01-31T14:00:00Z' }
+    const min = '2026-01-01T00:00:00Z'
+
+    await render(
+      <template>
+        <Form @model={{model}} as |f|>
+          <f.Field @for="at" @control="datetime" @label="At" @min={{min}} />
+        </Form>
+      </template>,
+    )
+    const at = ui.field('at', InputHarness)
+    const local = (iso: string) => {
+      const date = new Date(iso)
+      return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
+    }
+
+    assert.strictEqual(at.value, local('2026-01-31T14:00:00Z'))
+    await at.controlAttribute('min').should.equal(local(min))
+    await at.fillIn('2026-07-04T09:30')
+    assert.strictEqual(
+      model.at,
+      new Date('2026-07-04T09:30').toISOString().replace('.000Z', 'Z'),
+      'no milliseconds when there are none',
+    )
+    assert.strictEqual(at.value, '2026-07-04T09:30')
+    await at.fillIn('0002-07-04T09:30')
+    assert.strictEqual(at.value, '0002-07-04T09:30', 'a year that the user did not complete')
+    await at.fillIn('')
+    assert.strictEqual(model.at, '')
+  })
+
+  test('datetime and time show a value with no zone as it is', async function (assert) {
+    const model = { at: '2026-01-31T14:00', time: '09:30' }
+
+    await render(
+      <template>
+        <Form @model={{model}} as |f|>
+          <f.Field @for="at" @control="datetime" @label="At" />
+          <f.Field @for="time" @control="time" @label="Time" />
+        </Form>
+      </template>,
+    )
+
+    assert.strictEqual(ui.field('at', InputHarness).value, '2026-01-31T14:00')
+    assert.strictEqual(ui.field('time', InputHarness).value, '09:30')
+  })
+
+  test('time stores its offset: the one of the value, else the one of the user', async function (assert) {
+    const model = { opens: '09:00:00+05:30', closes: '' }
+
+    await render(
+      <template>
+        <Form @model={{model}} as |f|>
+          <f.Field @for="opens" @control="time" @label="Opens" />
+          <f.Field @for="closes" @control="time" @label="Closes" />
+        </Form>
+      </template>,
+    )
+    const opens = ui.field('opens', InputHarness)
+
+    assert.strictEqual(opens.value, '09:00')
+    await opens.fillIn('10:15')
+    assert.strictEqual(model.opens, '10:15:00+05:30')
+    await opens.fillIn('')
+    assert.strictEqual(model.opens, '')
+    await opens.fillIn('11:00:20')
+    assert.strictEqual(model.opens, '11:00:20+05:30', 'a cleared time keeps its offset')
+
+    const closes = ui.field('closes', InputHarness)
+    await closes.fillIn('17:45')
+    const [time, offset] = [model.closes.slice(0, 8), model.closes.slice(8)]
+    assert.strictEqual(time, '17:45:00')
+    const minutes = offset === 'Z' ? 0 : Number(`${offset[0]}1`) * toMinutes(offset.slice(1))
+    assert.strictEqual(minutes, 0 - new Date().getTimezoneOffset())
   })
 
   test('number stores numbers, empty stores null', async function (assert) {

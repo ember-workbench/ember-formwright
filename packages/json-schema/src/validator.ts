@@ -190,6 +190,82 @@ function issuesOf(schema: unknown, value: unknown, unit: OutputUnit): JsonSchema
   return [{ keyword: unit.keyword, path: at, limit, error: unit.error }]
 }
 
+/** What a control stores when the user clears it. */
+const isCleared = (value: unknown): boolean => value === null || value === ''
+
+/** The cleared properties that make a unit fail: its own value, or the keys of its dependents. */
+function clearedIn(schema: unknown, value: unknown, unit: OutputUnit): string[] {
+  const location = unit.instanceLocation
+  const instance = valueAt(value, location)
+  if (isDependents(unit.keyword) || unit.keyword === 'dependentSchemas') {
+    if (!isObject(instance)) return []
+    return Object.keys(limitOf(schema, unit) ?? {})
+      .filter(key => Object.hasOwn(instance, key) && isCleared(instance[key]))
+      .map(key => `${location}/${encodeURI(key.replaceAll('~', '~0').replaceAll('/', '~1'))}`)
+  }
+  if (!isCleared(instance)) return []
+  // The value of a list item stays: it has a place in the list.
+  const parent = location.slice(0, Math.max(0, location.lastIndexOf('/')))
+  return location !== '#' && isObject(valueAt(value, parent)) ? [location] : []
+}
+
+/** A copy of a value with no property at a location. The original does not change. */
+function without(value: unknown, path: readonly string[]): unknown {
+  const [key, ...rest] = path
+  if (key === undefined) return value
+  if (isArray(value))
+    return value.map((item, i) => (String(i) === key ? without(item, rest) : item))
+  if (!isObject(value)) return value
+  const copy = { ...value }
+  if (rest.length === 0) delete copy[key]
+  else copy[key] = without(copy[key], rest)
+  return copy
+}
+
+const withoutAll = (value: unknown, locations: Iterable<string>): unknown =>
+  [...locations].reduce((rest, location) => without(rest, segments(location)), value)
+
+/** The result of a validation, and the value that it is for: the one with no cleared fields. */
+export interface ClearedResult {
+  valid: boolean
+  errors: OutputUnit[]
+  value: unknown
+}
+
+/**
+ * Validates a value. A control stores `null` or an empty text when the user clears it. Where the
+ * schema does not accept that, the property counts as absent, so an optional field is valid.
+ * A required one stays in the value and keeps its own error.
+ */
+export function validateCleared(
+  validator: Validator,
+  schema: unknown,
+  value: unknown,
+): ClearedResult {
+  const cleared = new Set<string>()
+  let current = value
+  let result = validator.validate(current)
+  while (!result.valid) {
+    const found = result.errors.flatMap(unit => clearedIn(schema, current, unit))
+    if (found.length === 0) break
+    found.forEach(location => cleared.add(location))
+    current = withoutAll(value, cleared)
+    result = validator.validate(current)
+  }
+  if (result.valid || cleared.size === 0) return { ...result, value: current }
+
+  const required = new Set(
+    leavesOf(closestBranches(result.errors))
+      .flatMap(unit => issuesOf(schema, current, unit))
+      .filter(issue => issue.keyword === 'required')
+      .map(issue => issue.path.join('/')),
+  )
+  const optional = [...cleared].filter(at => !required.has(segments(at).join('/')))
+  if (optional.length === cleared.size) return { ...result, value: current }
+  current = withoutAll(value, optional)
+  return { ...validator.validate(current), value: current }
+}
+
 const FORMATS: Record<string, Message> = {
   email: messages.email,
   'idn-email': messages.email,
@@ -248,6 +324,9 @@ function messageOf(issue: JsonSchemaIssue): [Message, Record<string, unknown>] {
  * `@validator`. It reports one issue for each failed rule, on the path of its field. A wrapper
  * keyword (`properties`, `items`, `$ref`...) gives no issue of its own. It uses no `eval`, so it
  * works under a strict Content Security Policy.
+ *
+ * An optional property that the user cleared (`null` or an empty text) is valid: where the schema
+ * does not accept that value, it counts as absent. The `value` of the result does not have it.
  */
 export function jsonSchema<T = unknown>(
   schema: object | boolean,
@@ -266,12 +345,12 @@ export function jsonSchema<T = unknown>(
       version: 1,
       vendor: 'formwright-json-schema',
       validate(value: unknown) {
-        const result = validator.validate(value)
-        if (result.valid) return { value: value as T }
+        const result = validateCleared(validator, schema, value)
+        if (result.valid) return { value: result.value as T }
         const leaves = leavesOf(closestBranches(result.errors))
         const seen = new Set<string>()
         const issues: StandardSchemaV1.Issue[] = []
-        for (const issue of leaves.flatMap(unit => issuesOf(schema, value, unit))) {
+        for (const issue of leaves.flatMap(unit => issuesOf(schema, result.value, unit))) {
           const message = text(issue)
           const key = `${issue.path.join('.')}\u0000${message}`
           if (seen.has(key)) continue

@@ -3,6 +3,7 @@ import { Validator, type Schema } from '@cfworker/json-schema'
 import { isDevelopingApp, macroCondition } from '@embroider/macros'
 import { hasControl } from '@ember-formwright/ember'
 import { copyOf } from './model.ts'
+import { validateCleared } from './validator.ts'
 
 /** A JSON Schema object, as the walker reads it. */
 export type SchemaObject = Record<string, unknown>
@@ -411,11 +412,13 @@ function describeProperty(walk: Walk, property: Property): FieldDescriptor | und
     controls: [] as string[],
     ...textsOf(key, schema, hint),
   }
-  return {
+  const field: FieldDescriptor = {
     ...base,
     ...(hint.rule ? { rule: hint.rule } : {}),
     ...shapeOf(walk, schema, hint, path),
   }
+  if (field.kind === 'field') fieldSchemas.set(field, subschema(walk, schema))
+  return field
 }
 
 /** Fields with an order come first, lowest first. The others keep the schema order. */
@@ -578,8 +581,8 @@ export function refIn(part: SchemaObject, node: SchemaObject): SchemaObject | un
   return isString(ref) && ref.startsWith('#') ? at(withDefinitions(part), ref) : undefined
 }
 
-/** Whether a value matches a schema. Each schema gets one validator. */
-export function matches(schema: object, value: unknown): boolean {
+/** The validator of a schema. Each schema gets one. */
+function validatorOf(schema: object): Validator {
   let validator = validators.get(schema)
   if (!validator) {
     // A copy at each level: the library writes the absolute URI of each `$ref` on the schema, and
@@ -588,7 +591,42 @@ export function matches(schema: object, value: unknown): boolean {
     validator = new Validator(own, '2020-12', true)
     validators.set(schema, validator)
   }
-  return validator.validate(value).valid
+  return validator
+}
+
+/** Whether a value matches a schema. */
+export function matches(schema: object, value: unknown): boolean {
+  return validatorOf(schema).validate(value).valid
+}
+
+/** Whether a value matches a schema when its cleared optional fields count as absent. */
+export function matchesCleared(schema: object, value: unknown): boolean {
+  return validateCleared(validatorOf(schema), withDefinitions(schema as SchemaObject), value).valid
+}
+
+/** The schema of each field that holds one value, to test alone. */
+const fieldSchemas = new WeakMap<FieldDescriptor, SchemaObject>()
+
+/** Whether the user cleared an optional field, and its schema does not accept the empty value. */
+function isAbsent(field: FieldDescriptor, value: unknown): boolean {
+  if (field.required || (value !== null && value !== '')) return false
+  const schema = fieldSchemas.get(field)
+  return schema !== undefined && !matches(schema, value)
+}
+
+/** A value with no cleared optional fields, as `jsonSchema()` reads it: for the conditions. */
+function withoutCleared(fields: readonly FieldDescriptor[], value: unknown): unknown {
+  if (!isObject(value)) return value
+  const result = { ...value }
+  for (const field of fields) {
+    const own = result[field.key]
+    if (field.kind === 'object' && isObject(own)) {
+      result[field.key] = withoutCleared(field.fields ?? [], own)
+    } else if (isAbsent(field, own)) {
+      delete result[field.key]
+    }
+  }
+  return result
 }
 
 /** JSON Schema calls a property present when it has a value. An empty text counts as no value. */
@@ -626,8 +664,10 @@ function activeParts(
     part.required.forEach(key => required.add(key))
     extra.push(...part.fields)
   }
-  for (const condition of logic?.conditions ?? []) {
-    apply(matches(condition.test, value) ? condition.then : condition.else)
+  const conditions = logic?.conditions ?? []
+  const tested = conditions.length > 0 ? withoutCleared(fields, value) : value
+  for (const condition of conditions) {
+    apply(matches(condition.test, tested) ? condition.then : condition.else)
   }
   for (const dependent of logic?.dependents ?? []) {
     if (isObject(value) && present(value[dependent.key])) apply(dependent.part)

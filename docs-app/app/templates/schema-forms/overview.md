@@ -24,6 +24,7 @@ npx ember-formwright add schema-form
 | ------------------------------------ | --------------------------------------------------------------- |
 | `type: "string"`                     | `input`; `textarea` when `maxLength` is over 200                |
 | `format: "email"`, `"uri"`, `"date"` | `email`, `url`, `date-picker` (else `date`)                     |
+| `format: "date-time"`, `"time"`      | `datetime`, `time`                                              |
 | `type: "number"` or `"integer"`      | `number`; `slider` for a range of 20 steps or fewer             |
 | `type: "boolean"`                    | `switch` (else `checkbox`)                                      |
 | `enum`                               | `radio` for 4 values or fewer, `select` for 15, then `combobox` |
@@ -50,6 +51,20 @@ Use `jsonSchema()` alone in any `<Form>`, as a validator:
 import { jsonSchema } from '@ember-formwright/json-schema'
 
 const validator = jsonSchema(userSchema)
+```
+
+When the user clears a field, its control stores `null` or an empty text. An optional field is
+then valid, also when the schema does not permit that value: the validator reads it as absent. A
+required field keeps its error.
+
+The model still has the `null` or the empty text when `@onSubmit` runs. If your server does not
+accept them, send the `value` that the validator gives. It has no cleared fields:
+
+```ts
+const save = async (model: object) => {
+  const result = await validator['~standard'].validate(model)
+  if (!result.issues) await send(result.value)
+}
 ```
 
 To add rules of your own, pass `@validator`. `SchemaForm` runs both and merges their errors.
