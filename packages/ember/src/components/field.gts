@@ -210,12 +210,20 @@ export default class Field<
 
   get status(): FieldStatus {
     // A stopped machine (the field was torn down) has no state.
-    return this.lifecycle.state ?? FieldStatus.Idle
+    const state = this.lifecycle.state ?? FieldStatus.Idle
+    return state === FieldStatus.Pending && !this.buffer ? FieldStatus.Idle : state
   }
 
-  /** A value the user chose but hasn't committed yet (confirm or inline mode). */
+  /** The model that the user chose the buffered value for. */
+  bufferedModel?: M
+
+  /**
+   * A value the user chose but hasn't committed yet (confirm or inline mode). It is for one
+   * model: when the form gets another `@model`, the value does not go to that one.
+   */
   get buffer(): { value: PathValue<M, P> } | null {
-    return this.lifecycle.buffer
+    const buffer = this.lifecycle.buffer
+    return this.bufferedModel === this.form.model ? buffer : null
   }
 
   /** The inline editor is open. */
@@ -320,6 +328,11 @@ export default class Field<
     return ids.length ? ids.join(' ') : undefined
   }
 
+  /** A group's fieldset has the descriptions, so its control has none. */
+  get controlDescribedBy() {
+    return this.isGroup ? undefined : this.describedBy
+  }
+
   get requiresConfirm() {
     return this.form.inline || (this.args.requireConfirm ?? this.form.requireConfirm)
   }
@@ -339,6 +352,19 @@ export default class Field<
 
   get useCallout() {
     return this.form.inline && this.form.callout && this.isEditing
+  }
+
+  /** `aria-expanded` of the inline value, which opens the control. */
+  get expanded(): 'true' | 'false' {
+    return this.isEditing ? 'true' : 'false'
+  }
+
+  get calloutClass(): string {
+    return this.useCallout ? ' fw-callout' : ''
+  }
+
+  get popoverMode(): 'auto' | undefined {
+    return this.useCallout ? 'auto' : undefined
   }
 
   get displayValue(): string {
@@ -363,13 +389,19 @@ export default class Field<
     return htmlSafe(`position-anchor: --${this.id}`)
   }
 
+  get controlStyle() {
+    return this.useCallout ? this.calloutStyle : undefined
+  }
+
   // ---- actions -------------------------------------------------------------------------
 
   /** Controls aren't typed against values, so what they send is taken as the path's type. */
   onChange = (sent: unknown) => {
     const value = sent as PathValue<M, P>
-    if (this.requiresConfirm) this.lifecycle.change(value)
-    else this.form.commit(this.path, value)
+    if (this.requiresConfirm) {
+      this.bufferedModel = this.form.model
+      this.lifecycle.change(value)
+    } else this.form.commit(this.path, value)
   }
 
   commit = () => {
@@ -395,7 +427,10 @@ export default class Field<
   }
 
   onKeydown = (event: KeyboardEvent) => {
-    if (!this.requiresConfirm) return
+    // While an input method is open, Enter and Escape belong to it.
+    if (!this.requiresConfirm || event.isComposing) return
+    // The browser clicks the focused ✓ or ✕.
+    if (event.key === 'Enter' && (event.target as Element).closest('.fw-confirm')) return
     if (event.key === 'Escape') this.cancel()
     if (event.key === 'Enter' && this.buffer && !(event.target instanceof HTMLTextAreaElement)) {
       event.preventDefault()

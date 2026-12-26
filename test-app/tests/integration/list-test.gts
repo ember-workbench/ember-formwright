@@ -233,4 +233,39 @@ module('Integration | f.List', function (hooks) {
     await a11yAudit()
     assert.ok(true, 'no accessibility violations')
   })
+
+  for (const arg of ['disabled', 'readonly'] as const) {
+    test(`a ${arg} form does not add, remove or move items`, async function (assert) {
+      const order = new Order()
+      const isDisabled = arg === 'disabled'
+      const isReadonly = arg === 'readonly'
+      await render(
+        <template>
+          <Form
+            @model={{order}}
+            @name="order"
+            @disabled={{isDisabled}}
+            @readonly={{isReadonly}}
+            as |f|
+          >
+            <f.List @for="lines" @add={{newLine}} as |l|>
+              <l.Item as |item|>
+                <item.Field @for="sku" @label="SKU" />
+                <item.MoveUp />
+                <item.MoveDown />
+                <item.Remove />
+              </l.Item>
+              <l.Add />
+            </f.List>
+          </Form>
+        </template>,
+      )
+
+      await ui.lines.addButton.isDisabled().should.be.true()
+      for (const role of ['remove', 'up', 'down'] as const) {
+        await ui.lines.itemButton(1, role).isDisabled().should.be.true()
+      }
+      assert.strictEqual(order.lines.length, 2)
+    })
+  }
 })

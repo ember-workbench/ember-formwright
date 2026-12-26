@@ -1,3 +1,4 @@
+import { isFunction } from '@sindresorhus/is'
 import Component from '@glimmer/component'
 import type Owner from '@ember/owner'
 import { tracked } from '@glimmer/tracking'
@@ -176,7 +177,8 @@ export default class Form<M extends object = object>
   extends Component<FormSignature<M>>
   implements FormState<M>
 {
-  @tracked errors: ErrorMap<M> = noErrors()
+  /** The result of the last validation, and the model that it is for. */
+  @tracked private validated?: { model: M; errors: ErrorMap<M> }
   /** The submit's state machine: only a root form has one; a nested form shares its root's. */
   lifecycle?: FormMachine
   /**
@@ -211,6 +213,15 @@ export default class Form<M extends object = object>
 
   get model(): M {
     return this.args.model
+  }
+
+  /** The errors of the last validation. They are not for another `@model` that the form gets. */
+  get errors(): ErrorMap<M> {
+    return this.validated?.model === this.model ? this.validated.errors : noErrors()
+  }
+
+  set errors(errors: ErrorMap<M>) {
+    this.validated = { model: this.model, errors }
   }
 
   get name(): string {
@@ -324,7 +335,9 @@ export default class Form<M extends object = object>
 
   /** `''` for form-level errors. A scoped form also shows its parent's errors at its paths. */
   errorsFor(path: Path<M> | ''): string[] {
-    const own = (this.errors as AnyErrorMap)[path] ?? []
+    const found = (this.errors as AnyErrorMap)[path]
+    // A path can have the name of a member of `Object`, such as `constructor`.
+    const own = isFunction(found) ? [] : (found ?? [])
     const scope = this.args.scope
     const inherited =
       scope !== undefined && path !== '' && this.args.parent
@@ -407,12 +420,13 @@ export default class Form<M extends object = object>
 
   async validate(): Promise<boolean> {
     const run = ++this.validationRun
+    const model = this.model
     const [errors, ...children] = await Promise.all([
-      runValidator(this.args.validator, this.model),
+      runValidator(this.args.validator, model),
       ...this.children.map(c => c.validate()),
     ])
     // An older, slower validation finishing last must not overwrite a newer result.
-    if (run === this.validationRun && !this.isDestroying) this.errors = errors
+    if (run === this.validationRun && !this.isDestroying) this.validated = { model, errors }
     return !hasErrors(errors) && children.every(Boolean)
   }
 
@@ -467,19 +481,23 @@ export default class Form<M extends object = object>
 
     lifecycle.save()
     try {
-      await this.save()
-      // Breadth-first: a child saves after its parent, so it can rely on the parent's id.
-      let level = this.children
-      while (level.length) {
-        await Promise.all(level.filter(c => c.needsSave).map(c => c.save()))
-        level = level.flatMap(c => c.children)
-      }
+      await this.saveTree()
       this.markSaved()
       lifecycle.saved()
     } catch (error) {
       lifecycle.failed()
       if (!this.args.failedSubmit) throw error
       this.args.failedSubmit(error)
+    }
+  }
+
+  /** Breadth-first: a child saves after its parent, so it can rely on the parent's id. */
+  async saveTree(): Promise<void> {
+    await this.save()
+    let level = this.children
+    while (level.length) {
+      await Promise.all(level.filter(c => c.needsSave).map(c => c.save()))
+      level = level.flatMap(c => c.children)
     }
   }
 
@@ -547,7 +565,7 @@ export default class Form<M extends object = object>
       }
     }
     for (const field of this.fields) field.discard()
-    this.errors = noErrors()
+    this.validated = undefined
     this.changed()
     this.keyReused = false
     this.lifecycle?.reset()

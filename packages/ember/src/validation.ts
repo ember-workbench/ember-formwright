@@ -26,18 +26,35 @@ function isStandardSchema(v: unknown): v is StandardSchemaV1 {
   return isObject(v) && '~standard' in v
 }
 
+/** Adds messages at a path. A path can have the name of a member of `Object`. */
+function addErrors(errors: Record<string, string[]>, path: string, messages: string[]): void {
+  if (Object.hasOwn(errors, path)) errors[path]!.push(...messages)
+  else errors[path] = [...messages]
+}
+
+/** The errors of a function: a path can have brackets, as in `@for`. */
+function normalizeErrors(errors: AnyErrorMap): AnyErrorMap {
+  if (Object.keys(errors).every(path => normalizePath(path) === path)) return errors
+  const normalized: Record<string, string[]> = {}
+  for (const [path, messages] of Object.entries(errors)) {
+    addErrors(normalized, normalizePath(path), messages ?? [])
+  }
+  return normalized
+}
+
 export async function runValidator<M>(
   validator: Validator<M> | undefined,
   model: M,
 ): Promise<ErrorMap<M>> {
   if (!validator) return noErrors()
-  if (!isStandardSchema(validator)) return (await validator(model)) ?? noErrors()
+  if (!isStandardSchema(validator)) {
+    return normalizeErrors((await validator(model)) ?? {}) as ErrorMap<M>
+  }
 
   const result = await validator['~standard'].validate(model)
   const errors: Record<string, string[]> = {}
   for (const issue of result.issues ?? []) {
-    const path = issue.path ? normalizePath(issue.path) : ''
-    ;(errors[path] ??= []).push(issue.message)
+    addErrors(errors, issue.path ? normalizePath(issue.path) : '', [issue.message])
   }
   // A schema's issue paths come from the schema, which TypeScript can't relate to the model.
   return errors as ErrorMap<M>

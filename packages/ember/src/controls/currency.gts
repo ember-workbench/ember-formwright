@@ -5,7 +5,8 @@ import type { ControlSignature, CurrencyArgs } from './signature.ts'
 
 /**
  * A number shown as money. While focused it shows the bare number for editing; on blur it
- * shows the Intl-formatted amount. Parsing follows the locale's decimal separator.
+ * shows the Intl-formatted amount. Parsing follows the locale's digits,
+ * minus sign and decimal separator.
  */
 export default class Currency extends Component<ControlSignature<number | null, CurrencyArgs>> {
   @tracked draft: string | null = null
@@ -21,11 +22,14 @@ export default class Currency extends Component<ControlSignature<number | null, 
     })
   }
 
-  get decimalSeparator() {
-    return (
-      new Intl.NumberFormat(this.locale).formatToParts(1.1).find(p => p.type === 'decimal')
-        ?.value ?? '.'
-    )
+  /** The characters that the user can type for a number, as the ones that `Number` reads. */
+  get characters(): Map<string, string> {
+    // Some locales write U+2212 for a minus. The digits of the keyboard work in each locale.
+    const characters = new Map([...'0123456789-'].map(c => [c, c])).set('\u2212', '-')
+    const plain = new Intl.NumberFormat(this.locale, { useGrouping: false })
+    for (let digit = 0; digit <= 9; digit++) characters.set(plain.format(digit), String(digit))
+    const separator = plain.formatToParts(1.1).find(p => p.type === 'decimal')?.value ?? '.'
+    return characters.set(separator, '.')
   }
 
   get displayValue() {
@@ -35,11 +39,8 @@ export default class Currency extends Component<ControlSignature<number | null, 
   }
 
   parse(raw: string): number | null {
-    const sep = this.decimalSeparator
-    const cleaned = [...raw]
-      .filter(c => /[\d-]/.test(c) || c === sep)
-      .join('')
-      .replace(sep, '.')
+    const characters = this.characters
+    const cleaned = [...raw].map(c => characters.get(c) ?? '').join('')
     if (cleaned === '' || cleaned === '-') return null
     const n = Number(cleaned)
     return Number.isNaN(n) ? null : n

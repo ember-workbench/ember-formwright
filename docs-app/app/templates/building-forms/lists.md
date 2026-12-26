@@ -28,6 +28,8 @@ With `@legend`, the list renders as a `<fieldset>` with that legend.
   first values of each item.
 - **Errors by path.** A validator returns errors such as `lines.0.sku`. The error shows on the
   `sku` field of the first item.
+- **Disabled and readonly.** In a disabled or readonly form, the add, remove and move buttons
+  are disabled.
 - **Focus.** After an add, focus goes to the first control of the new item. After a remove, focus
   goes to the add button.
 
