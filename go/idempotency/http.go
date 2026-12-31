@@ -7,7 +7,10 @@ import (
 	"net/http"
 	"sort"
 	"strings"
+	"time"
 )
+
+const recordCleanupTimeout = 5 * time.Second
 
 // PathAndTarget returns the path and the target of a request as the client sent them: the
 // path with no query string, and the path with the query string. They come from
@@ -274,11 +277,12 @@ func Middleware(options Options) func(http.Handler) http.Handler {
 // on. An error of the handler releases the record, writes what the handler wrote, and comes
 // back from ServeProceed. An adapter for a router on net/http can use it.
 func ServeProceed(ctx context.Context, engine *Engine, ticket *Ticket, w http.ResponseWriter, handler func(http.ResponseWriter) error) error {
-	ctx = context.WithoutCancel(ctx)
 	recorder := NewRecorder(w, engine.MaxResponseBytes()+1)
 	finished := false
 	release := func() {
-		if err := engine.Abort(ctx, ticket); err != nil {
+		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), recordCleanupTimeout)
+		defer cancel()
+		if err := engine.Abort(cleanup, ticket); err != nil {
 			engine.LogError("the release failed", err, ticket)
 		}
 	}
@@ -296,7 +300,10 @@ func ServeProceed(ctx context.Context, engine *Engine, ticket *Ticket, w http.Re
 		}
 		return err
 	}
-	if err := engine.Finish(ctx, ticket, recorder.Response()); err != nil {
+	response := recorder.Response()
+	cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), recordCleanupTimeout)
+	defer cancel()
+	if err := engine.Finish(cleanup, ticket, response); err != nil {
 		engine.LogError("the save failed", err, ticket)
 	}
 	recorder.Commit()

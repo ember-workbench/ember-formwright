@@ -412,6 +412,74 @@ func TestAPanicReleasesTheKeyAndGoesOnToTheServer(t *testing.T) {
 	expectStatus(t, a2.send(req{}), 201)
 }
 
+func TestRecordCleanupHasADeadlineAfterRequestCancellation(t *testing.T) {
+	for _, abort := range []bool{false, true} {
+		operation := "complete"
+		if abort {
+			operation = "release"
+		}
+		t.Run(operation, func(t *testing.T) {
+			t.Parallel()
+			store := &waitingCleanupStore{Store: idempotency.NewMemoryStore()}
+			ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+			defer cancel()
+			handler := idempotency.Middleware(idempotency.Options{Store: store})(http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
+				cancel()
+				if err := request.Context().Err(); !errors.Is(err, context.Canceled) {
+					t.Fatalf("handler context error = %v, want context canceled", err)
+				}
+				if abort {
+					panic(http.ErrAbortHandler)
+				}
+				w.WriteHeader(http.StatusCreated)
+			}))
+			request := httptest.NewRequestWithContext(ctx, http.MethodPost, "/orders", nil)
+			request.Header.Set(idempotency.KeyHeader, testKey)
+			response := httptest.NewRecorder()
+			func() {
+				defer func() {
+					if recovered := recover(); abort && recovered != http.ErrAbortHandler || !abort && recovered != nil {
+						t.Fatalf("unexpected handler panic: %v", recovered)
+					}
+				}()
+				handler.ServeHTTP(response, request)
+			}()
+			if store.released != abort || !errors.Is(store.err, context.DeadlineExceeded) {
+				t.Fatalf("cleanup = (released %t, %v), want (released %t, deadline exceeded)", store.released, store.err, abort)
+			}
+			if !abort {
+				expectStatus(t, response, http.StatusCreated)
+			}
+		})
+	}
+}
+
+type waitingCleanupStore struct {
+	idempotency.Store
+	released bool
+	err      error
+}
+
+func (store *waitingCleanupStore) Complete(ctx context.Context, _ string, _ string, _ idempotency.SavedResponse, _ time.Duration) error {
+	return store.wait(ctx)
+}
+
+func (store *waitingCleanupStore) Release(ctx context.Context, _ string, _ string) error {
+	store.released = true
+	return store.wait(ctx)
+}
+
+func (store *waitingCleanupStore) wait(ctx context.Context) error {
+	deadline, ok := ctx.Deadline()
+	if !ok || time.Until(deadline) > 10*time.Second {
+		store.err = errors.New("store context has no short deadline")
+		return store.err
+	}
+	<-ctx.Done()
+	store.err = ctx.Err()
+	return store.err
+}
+
 func TestSaveServerErrorsSavesA500(t *testing.T) {
 	a := newApp(setup{status: func() int { return 500 }}, idempotency.Options{SaveServerErrors: true})
 	a.send(req{})
