@@ -2,6 +2,7 @@ package idempotency_test
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"testing"
 	"time"
@@ -47,6 +48,19 @@ func TestMemoryStoreOnTheRealClock(t *testing.T) {
 	storetest.Run(t, func(t *testing.T) storetest.Harness {
 		return storetest.Harness{Store: idempotency.NewMemoryStore(), Advance: time.Sleep}
 	})
+}
+
+func TestMemoryStoreClaimRejectsCanceledContext(t *testing.T) {
+	store := idempotency.NewMemoryStore()
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	if _, err := store.Claim(ctx, storetest.NewKey(), "f", time.Minute); !errors.Is(err, context.Canceled) {
+		t.Errorf("Claim error = %v, want %v", err, context.Canceled)
+	}
+	if got := store.Len(); got != 0 {
+		t.Errorf("Len = %d, want 0", got)
+	}
 }
 
 func TestMemoryStoreDropsExpiredRecords(t *testing.T) {

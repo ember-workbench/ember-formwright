@@ -52,10 +52,14 @@ func (s *MemoryStore) Len() int {
 	return len(s.records)
 }
 
-// Claim implements [Store].
-func (s *MemoryStore) Claim(_ context.Context, storeKey, fingerprint string, lockTimeout time.Duration) (Claim, error) {
+// Claim implements [Store]. If ctx is done when the store takes the lock,
+// Claim returns ctx.Err() without changing any records.
+func (s *MemoryStore) Claim(ctx context.Context, storeKey, fingerprint string, lockTimeout time.Duration) (Claim, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return Claim{}, err
+	}
 	now := s.now().UnixMilli()
 	s.sweep(now)
 	if record, ok := s.records[storeKey]; ok && record.expires >= now {
