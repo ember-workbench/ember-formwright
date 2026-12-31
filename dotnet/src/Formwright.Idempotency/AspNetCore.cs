@@ -47,6 +47,7 @@ public sealed class IdempotentAttribute : Attribute, IIdempotencyMetadata
 public sealed class IdempotencyMiddleware
 {
     private static readonly HashSet<int> NoBody = [101, 103, 204, 205, 304];
+    private static readonly TimeSpan RecordCleanupTimeout = TimeSpan.FromSeconds(5);
 
     private readonly RequestDelegate _next;
     private readonly IdempotencyEngine _engine;
@@ -133,15 +134,19 @@ public sealed class IdempotencyMiddleware
         {
             context.Features.Set(original);
             // Settle the record even when the client went away, so that a retry is not refused.
-            await _engine.AbortAsync(ticket, CancellationToken.None).ConfigureAwait(false);
+            using var cleanup = new CancellationTokenSource(RecordCleanupTimeout);
+            await _engine.AbortAsync(ticket, cleanup.Token).ConfigureAwait(false);
             throw;
         }
         context.Features.Set(original);
 
         var response = context.Response;
         var body = buffer.ToArray();
-        await _engine.FinishAsync(ticket, new SavedResponse(response.StatusCode, HeadersOf(response.Headers), body), CancellationToken.None)
-            .ConfigureAwait(false);
+        var saved = new SavedResponse(response.StatusCode, HeadersOf(response.Headers), body);
+        using (var cleanup = new CancellationTokenSource(RecordCleanupTimeout))
+        {
+            await _engine.FinishAsync(ticket, saved, cleanup.Token).ConfigureAwait(false);
+        }
         if (NoBody.Contains(response.StatusCode) || HttpMethods.IsHead(context.Request.Method)) return;
         response.ContentLength ??= body.LongLength;
         if (body.Length > 0) await response.Body.WriteAsync(body, context.RequestAborted).ConfigureAwait(false);

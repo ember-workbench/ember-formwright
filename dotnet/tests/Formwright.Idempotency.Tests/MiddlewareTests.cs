@@ -28,6 +28,64 @@ public class MiddlewareTests
         Assert.Equal([IdempotencyEventType.Claimed, IdempotencyEventType.Saved], a.Events.Select(e => e.Type));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RecordCleanupHasADeadlineAfterRequestCancellation(bool abort)
+    {
+        using var request = new CancellationTokenSource();
+        var store = new WaitingCleanupStore();
+        var options = new IdempotencyOptions { Store = store };
+        var context = new DefaultHttpContext { RequestAborted = request.Token };
+        context.Request.Method = HttpMethods.Post;
+        context.Request.Path = "/orders";
+        context.Request.Headers[IdempotencyProtocol.IdempotencyHeader] = Key;
+        var failure = new InvalidOperationException("The handler failed.");
+        var middleware = new IdempotencyMiddleware(http =>
+        {
+            request.Cancel();
+            Assert.True(http.RequestAborted.IsCancellationRequested);
+            if (abort) throw failure;
+            http.Response.StatusCode = StatusCodes.Status201Created;
+            return Task.CompletedTask;
+        }, new IdempotencyEngine(options), Microsoft.Extensions.Options.Options.Create(options));
+
+        if (abort)
+        {
+            Assert.Same(failure, await Assert.ThrowsAsync<InvalidOperationException>(() => middleware.InvokeAsync(context)));
+        }
+        else
+        {
+            await middleware.InvokeAsync(context);
+            Assert.Equal(StatusCodes.Status201Created, context.Response.StatusCode);
+        }
+        Assert.Equal<bool?>(abort, store.Released);
+    }
+
+    private sealed class WaitingCleanupStore : IIdempotencyStore
+    {
+        private readonly MemoryStore _store = new();
+        public bool? Released { get; private set; }
+
+        public Task<ClaimResult> ClaimAsync(string key, string fingerprint, TimeSpan lockTimeout, CancellationToken token)
+            => _store.ClaimAsync(key, fingerprint, lockTimeout, token);
+
+        public Task CompleteAsync(string key, string claim, SavedResponse response, TimeSpan ttl, CancellationToken token)
+            => WaitAsync(token, released: false);
+
+        public Task ReleaseAsync(string key, string claim, CancellationToken token) => WaitAsync(token, released: true);
+
+        private async Task WaitAsync(CancellationToken token, bool released)
+        {
+            Assert.True(token.CanBeCanceled);
+            Assert.False(token.IsCancellationRequested);
+            var deadline = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            using var registration = token.Register(() => deadline.SetResult());
+            await deadline.Task.WaitAsync(TimeSpan.FromSeconds(15), Ct);
+            Released = released;
+        }
+    }
+
     [Fact]
     public async Task ARetryGetsTheSavedResponseAndTheHandlerDoesNotRun()
     {
