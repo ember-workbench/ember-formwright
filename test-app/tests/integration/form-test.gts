@@ -1,12 +1,12 @@
 import { module, test } from 'qunit'
 import { FormHarness, InputHarness, testElement } from '@ember-formwright/test-support'
 import { setupRenderingTest } from 'test-app/tests/helpers'
-import { render, settled, focus, triggerKeyEvent } from '@ember/test-helpers'
+import { render, settled, focus, triggerKeyEvent, waitUntil } from '@ember/test-helpers'
 import { tracked } from '@glimmer/tracking'
 import { a11yAudit } from 'ember-a11y-testing/test-support'
 import { z } from 'zod'
 import * as v from 'valibot'
-import { Form, type ErrorMap } from '@ember-formwright/ember'
+import { Form, FormStatus, type ErrorMap } from '@ember-formwright/ember'
 import { TestForm } from 'test-app/tests/helpers/test-form'
 
 class User {
@@ -226,6 +226,43 @@ module('Integration | Form', function (hooks) {
     finish()
     await settled()
     await ui.part('submit').attribute('aria-busy').should.be.null()
+  })
+
+  test('edits made during a save stay dirty until the next save', async function (assert) {
+    const user = new User()
+    const firstSave = Promise.withResolvers<void>()
+    const submitted: string[] = []
+    const onSubmit = (model: User) => {
+      submitted.push(model.name)
+      if (submitted.length === 1) return firstSave.promise
+    }
+
+    await render(
+      <template>
+        <Form @model={{user}} @onSubmit={{onSubmit}} as |f|>
+          <f.Field @for="name" @label="Name" />
+          <f.Submit />
+        </Form>
+      </template>,
+    )
+
+    await ui.name.fillIn('Grace')
+    const submit = ui.submit()
+    try {
+      await waitUntil(() => submitted.length === 1)
+      void ui.name.fillIn('Hopper')
+      await waitUntil(() => user.name === 'Hopper')
+    } finally {
+      firstSave.resolve()
+      await submit
+    }
+
+    assert.deepEqual(submitted, ['Grace'])
+    await ui.attribute('data-status').should.equal(FormStatus.Dirty.value)
+    await ui.submit()
+    assert.deepEqual(submitted, ['Grace', 'Hopper'])
+    await ui.attribute('data-status').should.equal(FormStatus.Clean.value)
+    await a11yAudit()
   })
 
   test('dirty tracking and reset', async function (assert) {

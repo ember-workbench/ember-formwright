@@ -46,7 +46,10 @@ on the `<form>` for CSS and tests.
 | `clean`      | Every field matches its baseline: the value it rendered with, or last saved. | A value changes.                            |
 | `dirty`      | A field differs from its baseline.                                           | You submit, reset, or put the value back.   |
 | `invalid`    | A submit failed validation. The form re-validates on every change.           | You fix the errors (`dirty`), or you reset. |
-| `submitting` | The save is in progress, and `<f.Submit>` is busy.                           | It saves (`clean`), or it fails (`dirty`).  |
+| `submitting` | The save is in progress, and `<f.Submit>` is busy.                           | The save finishes.                          |
+
+A successful save makes the submitted values the new baseline. Edits made during the save stay
+dirty until the next successful save or reset.
 
 <Example @name="form-status" @title="Watch the status change" />
 

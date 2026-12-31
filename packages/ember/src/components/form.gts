@@ -482,7 +482,6 @@ export default class Form<M extends object = object>
     lifecycle.save()
     try {
       await this.saveTree()
-      this.markSaved()
       lifecycle.saved()
     } catch (error) {
       lifecycle.failed()
@@ -493,12 +492,14 @@ export default class Form<M extends object = object>
 
   /** Breadth-first: a child saves after its parent, so it can rely on the parent's id. */
   async saveTree(): Promise<void> {
-    await this.save()
+    const markSaved = [await this.save()]
     let level = this.children
     while (level.length) {
-      await Promise.all(level.filter(c => c.needsSave).map(c => c.save()))
+      const saved = await Promise.all(level.filter(c => c.needsSave).map(c => c.save()))
+      for (const mark of saved) markSaved.push(mark)
       level = level.flatMap(c => c.children)
     }
+    for (const mark of markSaved) mark()
   }
 
   get needsSave(): boolean {
@@ -514,8 +515,12 @@ export default class Form<M extends object = object>
     this.args.parent?.changed()
   }
 
-  async save(): Promise<void> {
+  async save(): Promise<() => void> {
     this.keyReused = false
+    const model = this.model
+    const baseline = this.baselineOf()
+    const submitted = new Map<string, unknown>()
+    for (const path of baseline.keys()) submitted.set(path, snapshotOf(this.readAt(path)))
     const key = this.key
     // A save that does not read the key makes none, so it also works in a context that is not
     // secure (no crypto.randomUUID).
@@ -526,8 +531,8 @@ export default class Form<M extends object = object>
     }
     try {
       await (this.args.onSubmit
-        ? this.args.onSubmit(this.model, context)
-        : this.adapter.save?.(this.model, context))
+        ? this.args.onSubmit(model, context)
+        : this.adapter.save?.(model, context))
     } catch (error) {
       // The server has the key with other data: a new key makes the next submit a new request.
       if (error instanceof IdempotencyError && error.status === 422) {
@@ -538,16 +543,12 @@ export default class Form<M extends object = object>
       if (this.args.parent) this.args.failedSubmit?.(error)
       throw error
     }
-    this.args.didSubmit?.(this.model)
-  }
-
-  markSaved(): void {
-    // Every path seen, not just rendered fields: a hidden field's saved value is clean too.
-    const baseline = this.baselineOf()
-    for (const path of baseline.keys()) baseline.set(path, snapshotOf(this.readAt(path)))
-    this.key.drop()
-    this.version++ // the baseline isn't tracked
-    this.children.forEach(c => c.markSaved())
+    this.args.didSubmit?.(model)
+    return () => {
+      for (const [path, value] of submitted) baseline.set(path, value)
+      this.key.drop()
+      this.version++ // the baseline isn't tracked
+    }
   }
 
   async resetTree(): Promise<void> {
