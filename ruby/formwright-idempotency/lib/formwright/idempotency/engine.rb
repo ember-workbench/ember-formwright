@@ -178,7 +178,7 @@ module Formwright
       end
 
       def claim_record(call, store_key, print)
-        claim = @store.claim(store_key, print, @lock_timeout)
+        claim = @store.claim(store_key, print, @ttl)
         case
         when claim.claimed? then start(call, store_key, claim.token)
         when claim.fingerprint != print then problem("key-reused", call, store_key)

@@ -90,7 +90,7 @@ final class IdempotencyEngine
         $print = $body instanceof ParsedForm
             ? Fingerprint::fromPartDigests($method, $request->target, $body->digests())
             : Fingerprint::fingerprint($method, $request->target, $request->contentType, $body);
-        $claim = $this->store->claim($key, $print, $this->options->lockTimeout);
+        $claim = $this->store->claim($key, $print, $this->options->ttl);
         if ($claim->outcome === 'claimed') {
             $emit('claimed', $key);
 

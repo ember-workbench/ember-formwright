@@ -29,7 +29,7 @@ final class MemoryStore implements IdempotencyStore
      */
     public function __construct(?Closure $now = null)
     {
-        $this->now = $now ?? Clock::now(...);
+        $this->now = $now ?? time(...);
         $this->lastSweep = ($this->now)();
     }
 
