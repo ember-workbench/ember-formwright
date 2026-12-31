@@ -218,6 +218,38 @@ module('Integration | SchemaForm', function (hooks) {
     )
   })
 
+  test('a form with cleared optional fields, a date-time and a time saves', async function (assert) {
+    const schema = {
+      type: 'object',
+      properties: {
+        age: { type: 'integer' },
+        email: { type: 'string', format: 'email' },
+        callAt: { type: 'string', format: 'date-time' },
+        opensAt: { type: 'string', format: 'time' },
+        endsAt: { type: 'string', format: 'date-time' },
+      },
+    }
+    const model = { age: 36, email: 'ada@example.com', endsAt: '2026-01-31T14:00:00Z' }
+    let saves = 0
+    const save = () => void saves++
+    await render(
+      <template><SchemaForm @schema={{schema}} @model={{model}} @onSubmit={{save}} /></template>,
+    )
+    const ui = new SchemaFormHarness()
+
+    assert.strictEqual(ui.field('callAt').type, 'datetime')
+    assert.strictEqual(ui.field('opensAt').type, 'time')
+    await ui.field('age').fillIn('')
+    await ui.field('email').fillIn('')
+    await ui.field('endsAt').fillIn('')
+    await ui.field('callAt').fillIn('2026-07-04T09:30')
+    await ui.field('opensAt').fillIn('08:00')
+    await ui.submit()
+
+    for (const path of Object.keys(schema.properties)) assert.deepEqual(ui.errorsAt(path), [], path)
+    assert.strictEqual(saves, 1)
+  })
+
   test('a new @schema validates the form', async function (assert) {
     const state = new SchemaState()
     const model = { name: 'Ada' }

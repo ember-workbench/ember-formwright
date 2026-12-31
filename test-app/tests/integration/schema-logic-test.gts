@@ -154,6 +154,58 @@ module('Integration | SchemaForm logic', function (hooks) {
     await testElement('fw-field', 'number').should.be.absent()
   })
 
+  test('a value with a cleared field keeps its branch', async function () {
+    const schema = {
+      type: 'object',
+      properties: {
+        payment: {
+          oneOf: [
+            { type: 'object', required: ['card'], properties: { card: { type: 'string' } } },
+            {
+              type: 'object',
+              required: ['iban'],
+              properties: { iban: { type: 'string' }, day: { type: 'integer' } },
+            },
+          ],
+        },
+      },
+    }
+    const model = { payment: { iban: 'DE89', day: null } }
+    await render(<template><SchemaForm @schema={{schema}} @model={{model}} /></template>)
+
+    await new SchemaFormHarness().selectedBranch('payment').should.equal(1)
+    await testElement('fw-field', 'iban').should.not.be.absent()
+  })
+
+  test('a condition reads a cleared field as the validator does: as no value', async function (assert) {
+    const schema = {
+      type: 'object',
+      $defs: { Country: { enum: ['US', 'CA'] } },
+      properties: {
+        country: { anyOf: [{ $ref: '#/$defs/Country' }] },
+        until: { type: ['string', 'null'] },
+      },
+      allOf: [
+        {
+          if: { properties: { country: { const: 'US' } } },
+          then: { properties: { state: { type: 'string' } }, required: ['state'] },
+        },
+        {
+          if: { properties: { until: { type: 'null' } }, required: ['until'] },
+          then: { properties: { reason: { type: 'string' } } },
+        },
+      ],
+    }
+    const keys = (value: object) =>
+      activeFields(fieldsOf(schema), logicOf(schema), value, value).map(f => f.key)
+    assert.deepEqual(keys({ country: 'CA' }), ['country', 'until'])
+    assert.deepEqual(keys({}), ['country', 'until', 'state'])
+    assert.deepEqual(keys({ country: null }), ['country', 'until', 'state'])
+    assert.deepEqual(keys({ country: 'CA', until: null }), ['country', 'until', 'reason'])
+    const { issues } = await jsonSchema(schema)['~standard'].validate({ country: null })
+    assert.deepEqual(issues?.at(-1)?.path, ['state'])
+  })
+
   test('x-formwright.rule hides, shows, enables and disables a field', async function (assert) {
     const schema = {
       type: 'object',

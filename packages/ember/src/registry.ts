@@ -33,7 +33,9 @@ export interface FormwrightBuiltinControls<T> {
   url: TextSignature
   color: TextSignature
   date: DateSignature
+  /** Stores a moment in UTC: `2026-01-31T14:00:00Z`. It shows the time zone of the user. */
   datetime: DateSignature
+  /** Stores a time with its offset: `09:00:00-05:00`. It shows the clock time as it is. */
   time: DateSignature
   /** Emptying it stores null. */
   number: ControlSignature<number | null, RangeArgs>

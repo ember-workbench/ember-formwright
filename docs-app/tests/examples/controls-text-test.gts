@@ -25,6 +25,8 @@ module('Example | controls-text', function (hooks) {
     await person.meeting.controlAttribute('type').should.equal('datetime-local')
     await person.birthday.fillIn('1815-12-10')
     assert.strictEqual(model.birthday, '1815-12-10')
+    await person.meeting.fillIn('2026-07-04T09:30')
+    assert.strictEqual(new Date(model.meeting).getTime(), new Date('2026-07-04T09:30').getTime())
     await person.color.read('value').should.equal('#4f46e5')
     await a11yAudit()
   })

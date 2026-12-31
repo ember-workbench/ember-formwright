@@ -81,6 +81,80 @@ module('Integration | jsonSchema', function (hooks) {
     assert.deepEqual(errors, { 'payment.number': ['Enter 12 characters or more'] })
   })
 
+  test('an optional field that the user clears is valid', async function (assert) {
+    const schema = {
+      type: 'object',
+      required: ['name', 'size'],
+      properties: {
+        name: { type: 'string', minLength: 2 },
+        size: { type: 'integer' },
+        age: { type: 'integer', minimum: 18 },
+        email: { type: 'string', format: 'email' },
+        plan: { enum: ['starter', 'team'] },
+        address: { type: 'object', properties: { zip: { type: 'string', minLength: 5 } } },
+        lines: {
+          type: 'array',
+          items: { type: 'object', properties: { count: { type: 'number' } } },
+        },
+        tags: { type: 'array', items: { type: 'string', minLength: 1 } },
+      },
+    }
+    const cleared = {
+      age: null,
+      email: '',
+      plan: null,
+      address: { zip: '' },
+      lines: [{ count: null }],
+    }
+    const value = { name: 'Ada', size: 1, ...cleared }
+    assert.deepEqual(await check(jsonSchema(schema), value), {})
+    assert.deepEqual(await jsonSchema(schema)['~standard'].validate(value), {
+      value: { name: 'Ada', size: 1, address: {}, lines: [{}] },
+    })
+    assert.strictEqual(value.age, null, 'the model does not change')
+
+    assert.deepEqual(
+      await check(jsonSchema(schema), { name: '', size: null, ...cleared, tags: [''] }),
+      {
+        name: ['Enter 2 characters or more'],
+        size: ['Enter a whole number'],
+        'tags.0': ['Enter 1 character or more'],
+      },
+      'a required field and a list item keep their errors',
+    )
+  })
+
+  test('null stays a value where the schema permits it', async function (assert) {
+    const schema = {
+      type: 'object',
+      properties: { until: { type: ['string', 'null'], format: 'date' }, note: { type: 'string' } },
+    }
+    const value = { until: null, note: '' }
+    const result = await jsonSchema(schema)['~standard'].validate(value)
+    assert.deepEqual(result, { value })
+  })
+
+  test('a cleared field turns on no dependents, and a condition can make it required', async function (assert) {
+    const schema = {
+      type: 'object',
+      properties: {
+        card: { type: 'string' },
+        address: { type: 'string' },
+        gift: { type: 'boolean' },
+        age: { type: 'integer' },
+      },
+      dependentRequired: { card: ['address'] },
+      dependentSchemas: { card: { required: ['address'] } },
+      if: { properties: { gift: { const: true } }, required: ['gift'] },
+      then: { required: ['age'] },
+    }
+    assert.deepEqual(await check(jsonSchema(schema), { card: '', age: null }), {})
+    assert.deepEqual(await check(jsonSchema(schema), { card: '4111' }), { address: ['Required'] })
+    assert.deepEqual(await check(jsonSchema(schema), { gift: true, age: null }), {
+      age: ['Enter a whole number'],
+    })
+  })
+
   test('dependentRequired puts its error on the dependent property', async function (assert) {
     const schema = {
       type: 'object',

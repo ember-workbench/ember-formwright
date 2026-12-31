@@ -13,7 +13,7 @@ import {
   devWarn,
   fieldsOf,
   logicOf,
-  matches,
+  matchesCleared,
   pickControl,
   refIn,
   type Branch,
@@ -374,7 +374,7 @@ export default class SchemaFields extends Component<SchemaFieldsSignature> {
     const picked = this.picked.get(field.path)
     if (picked !== undefined) return picked
     const value = this.modelOf(field.key)
-    const index = (field.branches ?? []).findIndex(b => matches(b.schema, value))
+    const index = (field.branches ?? []).findIndex(b => matchesCleared(b.schema, value))
     return index === -1 ? 0 : index
   }
 
