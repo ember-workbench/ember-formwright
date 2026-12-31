@@ -270,6 +270,20 @@ func TestARequiredRouteRefusesARequestWithNoKey(t *testing.T) {
 	}
 }
 
+// Regression test for issue #134.
+func TestACanceledProtectedRequestDoesNotRunTheHandler(t *testing.T) {
+	app := newApp(setup{}, idempotency.Options{Required: idempotency.RequireAll()})
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	request := newRequest(req{}).WithContext(ctx)
+	app.handler.ServeHTTP(httptest.NewRecorder(), request)
+	expectCount(t, app, 0)
+
+	expectStatus(t, app.send(req{}), http.StatusCreated)
+	expectCount(t, app, 1)
+}
+
 func TestRequireAllCoversEachRoute(t *testing.T) {
 	a := newApp(setup{}, idempotency.Options{Required: idempotency.RequireAll()})
 	expectProblem(t, a.send(req{path: "/anything", key: keyOf("")}), idempotency.ProblemMissingKey)
