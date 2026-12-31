@@ -176,7 +176,7 @@ final class FormwrightIdempotencyBundle extends AbstractBundle
                 } else {
                     $services->set($store, RedisStore::class)
                         ->factory([RedisStore::class, 'fromUrl'])
-                        ->args([$config['redis_url'], $config['prefix']]);
+                        ->args(['redis://127.0.0.1:6379', $config['prefix']]);
                 }
                 break;
             case 'memory':
