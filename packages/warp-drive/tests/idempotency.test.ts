@@ -207,9 +207,21 @@ describe('idempotentAdapter', () => {
     assert.equal(adapter.options.length, 2)
   })
 
-  test('merges the key into the headers of the options', () => {
+  test('merges the key into the headers of the options', async () => {
+    class WithHeaders extends Base {
+      async send(label: string) {
+        const options = { headers: { Authorization: 'Bearer t' } }
+        const built = this.ajaxOptions('/x', 'POST', options) as {
+          headers?: Record<string, string>
+        }
+        this.options.push(built.headers)
+        return label
+      }
+    }
+    const adapter = new (idempotentAdapter(WithHeaders as never) as unknown as typeof Base)()
+    await adapter.createRecord(0 as never, 0 as never, snapshot('k1'))
+    assert.deepEqual(adapter.options, [{ Authorization: 'Bearer t', 'Idempotency-Key': '"k1"' }])
     // The key is set only during a save: a plain call has no key.
-    const adapter = new Adapter()
     assert.deepEqual(adapter.ajaxOptions('/x', 'POST', { headers: { A: 'b' } } as never), {
       headers: { A: 'b' },
     })

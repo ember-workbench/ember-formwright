@@ -63,8 +63,31 @@ describe('the release workflow', () => {
     assert.doesNotMatch(workflow, /- 'v\*'/)
   })
 
+  // The text of each job, by its name: a job starts at two spaces under `jobs:`.
+  const jobs = Object.fromEntries(
+    workflow
+      .slice(workflow.indexOf('\njobs:\n') + '\njobs:\n'.length)
+      .split(/^(?= {2}[\w-]+:$)/m)
+      .map(text => [/^ {2}([\w-]+):$/m.exec(text)[1], text]),
+  )
+
   it('checks the tag before each publish job', () => {
-    assert.match(workflow, /node scripts\/server-release\.mjs check "\$GITHUB_REF_NAME"/)
+    assert.match(jobs.check, /^ {10}node scripts\/server-release\.mjs check "\$GITHUB_REF_NAME"/m)
+    assert.match(
+      jobs.check,
+      /^ {10}git merge-base --is-ancestor "\$GITHUB_SHA" origin\/main \|\|$/m,
+    )
+    assert.deepEqual(Object.keys(jobs), ['check', ...Object.keys(PACKAGES), 'github'])
+    for (const language of Object.keys(PACKAGES)) {
+      assert.match(jobs[language], /^ {4}needs: check$/m, language)
+      assert.match(
+        jobs[language],
+        new RegExp(`^ {4}if: needs\\.check\\.outputs\\.language == '${language}'$`, 'm'),
+        language,
+      )
+    }
+    assert.match(jobs.github, /^ {4}needs: \[check, /m)
+    assert.match(jobs.github, /always\(\) && needs\.check\.result == 'success' &&/)
   })
 })
 
