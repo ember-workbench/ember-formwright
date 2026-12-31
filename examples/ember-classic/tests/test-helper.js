@@ -4,16 +4,17 @@ import config from 'ember-classic/config/environment'
 import * as QUnit from 'qunit'
 import { setApplication } from '@ember/test-helpers'
 import { setup } from 'qunit-dom'
+import { install } from '@harnessed-ts/qunit'
 import { loadTests } from 'ember-qunit/test-loader'
 import { start, setupEmberOnerrorValidation } from 'ember-qunit'
+
+// `install` counts each passed `.should` check as a QUnit assertion, so QUnit fails a test with
+// no check.
+install(QUnit)
 
 setApplication(Application.create(config.APP))
 
 setup(QUnit.assert)
 setupEmberOnerrorValidation()
-// shortcut: @harnessed-ts/should does not report to QUnit yet; remove when harnessed ships the QUnit reporter
-QUnit.hooks.afterEach(function (assert) {
-  if (QUnit.config.current.assertions.length === 0) assert.expect(0)
-})
 loadTests()
 start()
