@@ -11,6 +11,31 @@ pnpm start   # the demo (test-app); Vite prints its URL
 pnpm runs scripts on Node 24 (`useNodeVersion` in `pnpm-workspace.yaml`); ember-eslint-parser
 fails on some Node 22 releases.
 
+## Skillsaw setup
+
+Use Node.js 24.11.1 and the pnpm version in [package.json](package.json).
+Run these steps from the repository root in a fresh checkout.
+Git tracks the [Skillsaw configuration](.skillsaw/config.json).
+Git ignores the local copies of the skills, rules and procedures.
+
+1. Install the development dependencies.
+
+   ```sh
+   pnpm install --frozen-lockfile
+   ```
+
+2. Copy the Skillsaw skills, rules and procedures into the checkout.
+
+   ```sh
+   pnpm exec skillsaw install
+   ```
+
+3. Make sure that Skillsaw shows `Formwright` as the project name.
+
+   ```sh
+   pnpm exec skillsaw livery show
+   ```
+
 ## The gate
 
 CI runs exactly these; run them before opening a PR.
