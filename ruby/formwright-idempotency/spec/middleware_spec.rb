@@ -232,9 +232,21 @@ RSpec.describe Formwright::Idempotency::Middleware do
 
     it "a lock expires after the lock timeout" do
       options[:lock_timeout] = 2
-      store.claim(idempotency.store_key("anonymous", "POST", "/orders", key), "fp", 2)
-      clock.advance(2.001)
+      during = []
+      allow(respond).to receive(:call).and_wrap_original do |original, env, count|
+        if count == 1
+          # The first request is still in the handler, so its lock is in the store.
+          [2, 0.001].each do |seconds|
+            clock.advance(seconds)
+            during << post
+          end
+        end
+        original.call(env, count)
+      end
       expect(post.status).to eq(201)
+      expect(during.map(&:status)).to eq([409, 201])
+      expect(replayed(during.last)).to be_nil
+      expect(calls.size).to eq(2)
     end
   end
 

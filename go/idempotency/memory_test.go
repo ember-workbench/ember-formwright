@@ -50,6 +50,41 @@ func TestMemoryStoreOnTheRealClock(t *testing.T) {
 	})
 }
 
+// The workers claim the same keys in the same order, so they contend for each key. The one key
+// of the store suite seldom sees a claim that is not atomic.
+func TestMemoryStoreClaimsEachContendedKeyOneTime(t *testing.T) {
+	const workers, keys = 8, 50_000
+	store := idempotency.NewMemoryStore()
+	names := make([]string, keys)
+	for i := range names {
+		names[i] = storetest.NewKey()
+	}
+	var claimed [workers]int
+	var group sync.WaitGroup
+	for worker := range workers {
+		group.Go(func() {
+			for _, name := range names {
+				claim, err := store.Claim(t.Context(), name, "f", time.Minute)
+				if err != nil {
+					t.Errorf("Claim: %v", err)
+					return
+				}
+				if claim.Outcome == idempotency.Claimed {
+					claimed[worker]++
+				}
+			}
+		})
+	}
+	group.Wait()
+	total := 0
+	for _, n := range claimed {
+		total += n
+	}
+	if total != keys {
+		t.Fatalf("%d claims got claimed for %d keys, want one for each key", total, keys)
+	}
+}
+
 func TestMemoryStoreClaimRejectsCanceledContext(t *testing.T) {
 	store := idempotency.NewMemoryStore()
 	ctx, cancel := context.WithCancel(t.Context())

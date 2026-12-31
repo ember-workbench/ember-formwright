@@ -37,10 +37,14 @@ describe('MemoryStore', function () {
         expect($store->size())->toBe(1);
     });
 
-    test('the clock is Unix time in milliseconds by default', function () {
+    test('the clock counts milliseconds by default', function () {
         $store = new MemoryStore();
-        $claim = $store->claim('k', 'fp', 60_000);
-        $store->complete('k', $claim->token, new SavedResponse(201, [], ''), 60_000);
-        expect($store->claim('k', 'fp', 60_000)->outcome)->toBe('completed');
+        $store->claim('short', 'fp', 5);
+        $store->claim('long', 'fp', 5_000);
+        // Wait until the lock of 5 ms is over.
+        $end = microtime(true) + 0.010;
+        while (microtime(true) < $end);
+        expect($store->claim('short', 'fp', 5)->outcome)->toBe('claimed');
+        expect($store->claim('long', 'fp', 5_000)->outcome)->toBe('in-flight');
     });
 });

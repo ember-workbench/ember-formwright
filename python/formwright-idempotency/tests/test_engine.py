@@ -6,6 +6,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import timedelta
@@ -426,18 +427,31 @@ def test_the_ttl_takes_a_timedelta(kind: str) -> None:
     assert not a.send().replayed
 
 
+class WorkerDied(BaseException):
+    """The end of a worker process: no ``except Exception`` of a middleware sees it."""
+
+
 def test_a_lock_expires_after_the_lock_timeout(kind: str) -> None:
     clock = Clock()
     store: Any = MemoryStore(now=clock) if kind == "sync" else AsyncMemoryStore(now=clock)
-    claim = store.claim(store_key("anonymous", "POST", "/orders", KEY), "any", 60)
-    if kind == "async":
-        asyncio.run(claim)
-    a = make(kind, store=store)
-    clock.now += 30
-    assert a.send().status == 422
-    clock.now += 31
-    assert a.send().status == 201
-    assert a.handler.count == 1
+    handler = Handler()
+
+    def status() -> int:
+        if handler.count == 1:
+            raise WorkerDied
+        return 201
+
+    handler.status = status
+    a = make(kind, handler, store=store, lock_timeout=2)
+    with pytest.raises(WorkerDied):
+        a.send()
+    clock.now += 2
+    assert a.send().status == 409
+    clock.now += 0.001
+    retry = a.send()
+    assert retry.status == 201
+    assert not retry.replayed
+    assert handler.count == 2
 
 
 def test_a_replay_has_the_allowed_headers_and_never_set_cookie(kind: str) -> None:
@@ -528,12 +542,16 @@ def test_a_required_route_with_a_user_reports_nothing(kind: str) -> None:
 
 def test_each_event_has_the_route_a_store_key_and_a_duration(kind: str) -> None:
     a = make(kind)
+    started = time.perf_counter()
     a.send()
-    event = a.events[0]
-    assert event.method == "POST"
-    assert event.path == "/orders"
-    assert event.store_key == store_key("anonymous", "POST", "/orders", KEY)
-    assert event.duration >= 0
+    elapsed = time.perf_counter() - started
+    claimed, saved = a.events
+    for event in (claimed, saved):
+        assert event.method == "POST"
+        assert event.path == "/orders"
+        assert event.store_key == store_key("anonymous", "POST", "/orders", KEY)
+    # The two events count from the start of the request, in seconds.
+    assert 0 < claimed.duration < saved.duration <= elapsed
 
 
 def test_the_default_on_event_writes_to_the_logging_module(
