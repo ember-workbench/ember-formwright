@@ -61,7 +61,7 @@
   "devDependencies": {
     "@babel/core": "^7.29.7",
     "@babel/plugin-transform-typescript": "^7.29.7",
-    "@babel/runtime": "^7.29.7",
+    "@babel/runtime": "^7.29.13",
     "@ember-formwright/ember": "workspace:*",
     "@ember/library-tsconfig": "^3.0.0",
     "@embroider/addon-dev": "^8.4.2",

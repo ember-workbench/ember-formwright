@@ -18,7 +18,7 @@
     "@babel/core": "^7.29.7",
     "@babel/plugin-transform-runtime": "^7.29.7",
     "@babel/plugin-transform-typescript": "^7.29.7",
-    "@babel/runtime": "^7.29.7",
+    "@babel/runtime": "^7.29.13",
     "@ember-formwright/changeset": "workspace:*",
     "@ember-formwright/ember": "workspace:*",
     "@ember-formwright/file-upload": "workspace:*",
