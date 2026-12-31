@@ -6,6 +6,24 @@ them, don't assume them.
 ## Skillsaw
 
 When working in this repository, use the Skillsaw skills that apply to your task.
+Follow the [Skillsaw setup](CONTRIBUTING.md#skillsaw-setup) in a fresh checkout.
+
+<!-- prettier-ignore-start -->
+
+<!-- skillsaw:start -->
+## skillsaw skills
+
+This repo uses the skillsaw skills. Each skill is a folder with a `SKILL.md` file.
+
+- Skills: `.agents/skills/<name>/SKILL.md`. Read the file of a skill before you do its task.
+- Rules: `.agents/rules/*.md`. Obey each rule in all work.
+- Procedures: `.agents/procedures/*.md`. Read one only when a skill names it.
+- Each skill starts with an interview. Ask only the questions that the repo does not answer.
+- After an install, do the `.agents/skills/configure/SKILL.md` skill one time: it sets the
+  livery, the folders and the issue tracker of the repo.
+<!-- skillsaw:end -->
+
+<!-- prettier-ignore-end -->
 
 ## Keep the website in sync
 
