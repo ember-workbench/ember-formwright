@@ -10,6 +10,8 @@ const DOCS = 'https://ember-workbench.dev/formwright/guide/going-further/idempot
 interface Setup {
   status?: number | (() => number)
   delay?: number
+  /** Runs in the handler, before its response. It gets the number of the call. */
+  during?: (call: number) => Promise<void>
   headers?: Record<string, string>
   body?: string
   throws?: boolean
@@ -23,6 +25,7 @@ function app(setup: Setup = {}, options: Partial<FetchIdempotencyOptions> = {}) 
     count += 1
     const text = await request.text()
     if (setup.delay) await new Promise(resolve => setTimeout(resolve, setup.delay))
+    await setup.during?.(count)
     if (setup.throws) throw new Error('boom')
     const status = typeof setup.status === 'function' ? setup.status() : (setup.status ?? 201)
     return new Response(setup.body ?? JSON.stringify({ id: 40 + count, echo: text }), {
@@ -254,19 +257,24 @@ describe('withIdempotency', () => {
 
   test('FR-13: a lock expires after lockTimeout', async () => {
     let now = 0
-    const store = new MemoryStore({ now: () => now })
-    await store.claim(
-      // A lock of a request that never finished, at the store key of the next request.
-      await (await import('../src/index.ts')).storeKey('anonymous', 'POST', '/orders', KEY),
-      'any',
-      60_000,
+    const during: Response[] = []
+    const a = app(
+      {
+        during: async call => {
+          if (call !== 1) return
+          // The first request is still in the handler, so its lock is in the store.
+          for (now of [2_000, 2_001]) during.push(await a.fetch(post()))
+        },
+      },
+      { store: new MemoryStore({ now: () => now }), lockTimeout: 2_000 },
     )
-    const a = app({}, { store })
-    now = 30_000
-    assert.equal((await a.fetch(post())).status, 422)
-    now = 61_000
     assert.equal((await a.fetch(post())).status, 201)
-    assert.equal(a.count, 1)
+    assert.deepEqual(
+      during.map(response => response.status),
+      [409, 201],
+    )
+    assert.equal(during[1]?.headers.get('idempotent-replayed'), null)
+    assert.equal(a.count, 2)
   })
 
   test('NFR-2: a replay has the allowed headers, and never Set-Cookie', async () => {

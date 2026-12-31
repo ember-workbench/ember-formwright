@@ -442,17 +442,23 @@ func TestARecordExpiresAfterTheTTL(t *testing.T) {
 func TestALockExpiresAfterTheLockTimeout(t *testing.T) {
 	clock := newFakeClock()
 	store := idempotency.NewMemoryStore(idempotency.WithClock(clock.Now))
-	// A lock of a request that never finished, at the store key of the next request.
-	key := idempotency.StoreKey("anonymous", "POST", "/orders", testKey)
-	if _, err := store.Claim(context.Background(), key, "any", time.Minute); err != nil {
-		t.Fatal(err)
-	}
-	a := newApp(setup{}, idempotency.Options{Store: store})
-	clock.Advance(30 * time.Second)
-	expectStatus(t, a.send(req{}), 422)
-	clock.Advance(31 * time.Second)
+	var a *testApp
+	var live, expired *httptest.ResponseRecorder
+	a = newApp(setup{status: func() int {
+		if a.count.Load() == 1 {
+			// The first request is still in the handler, so its lock is in the store.
+			clock.Advance(2 * time.Second)
+			live = a.send(req{})
+			clock.Advance(time.Millisecond)
+			expired = a.send(req{})
+		}
+		return 201
+	}}, idempotency.Options{Store: store, LockTimeout: 2 * time.Second})
 	expectStatus(t, a.send(req{}), 201)
-	expectCount(t, a, 1)
+	expectProblem(t, live, idempotency.ProblemInProgress)
+	expectStatus(t, expired, 201)
+	expectReplayed(t, expired, false)
+	expectCount(t, a, 2)
 }
 
 func TestAReplayHasTheAllowedHeadersAndNeverSetCookie(t *testing.T) {
@@ -619,7 +625,9 @@ func TestARequiredRouteWithAUserReportsNothing(t *testing.T) {
 
 func TestEachEventHasTheRouteAHashedStoreKeyAndADuration(t *testing.T) {
 	a := newApp(setup{}, idempotency.Options{})
+	started := time.Now()
 	a.send(req{})
+	elapsed := time.Since(started)
 	a.send(req{})
 	if got := a.eventTypes(); fmt.Sprint(got) != "[claimed saved replayed]" {
 		t.Fatalf("events %v", got)
@@ -633,9 +641,13 @@ func TestEachEventHasTheRouteAHashedStoreKeyAndADuration(t *testing.T) {
 		if !regexp.MustCompile(`^[0-9a-f]{64}$`).MatchString(e.StoreKey) {
 			t.Fatalf("store key %q", e.StoreKey)
 		}
-		if e.Duration < 0 {
-			t.Fatalf("duration %v", e.Duration)
+		if e.Duration <= 0 {
+			t.Fatalf("the duration of %s is %v, want more than 0", e.Type, e.Duration)
 		}
+	}
+	// The two events of the first request count from its start.
+	if claimed, saved := a.events[0].Duration, a.events[1].Duration; claimed >= saved || saved > elapsed {
+		t.Fatalf("durations: claimed %v, saved %v, request %v", claimed, saved, elapsed)
 	}
 }
 

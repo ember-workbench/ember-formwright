@@ -134,8 +134,18 @@ test('the migration makes the table of the doctrine store', function () {
 });
 
 test('the redis store connects to redis_url', function () {
-    $store = service(app(['store' => 'redis', 'redis_url' => getenv('FW_IDEM_REDIS_URL') ?: 'redis://127.0.0.1:6379', 'prefix' => 'test:']), IdempotencyStore::class);
+    // Database 5: a store that ignores redis_url writes to database 0.
+    $url = rtrim(getenv('FW_IDEM_REDIS_URL') ?: 'redis://127.0.0.1:6379', '/').'/5';
+    $prefix = 'idempotency:test-'.bin2hex(random_bytes(4)).':';
+    $store = service(app(['store' => 'redis', 'redis_url' => $url, 'prefix' => $prefix]), IdempotencyStore::class);
     expect($store)->toBeInstanceOf(RedisStore::class);
+    $key = str_repeat('e', 64);
+    $claim = $store->claim($key, str_repeat('f', 64), 60_000);
+    expect($claim->outcome)->toBe('claimed');
+    $redis = new Predis\Client($url);
+    expect($redis->exists($prefix.$key))->toBe(1);
+    $store->release($key, $claim->token);
+    expect($redis->exists($prefix.$key))->toBe(0);
 });
 
 test('the redis store uses the client service of redis_client', function () {

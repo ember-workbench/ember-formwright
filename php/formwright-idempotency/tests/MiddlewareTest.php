@@ -329,17 +329,24 @@ test('FR-13: a record expires after the ttl', function () {
 
 test('FR-13: a lock expires after lockTimeout', function () {
     $now = 0;
-    $store = new MemoryStore(function () use (&$now) {
+    $during = [];
+    $a = null;
+    $a = app(['during' => function () use (&$a, &$now, &$during) {
+        if ($a->handler->count > 1) {
+            return;
+        }
+        // The first request is still in the handler, so its lock is in the store.
+        foreach ([2_000, 2_001] as $time) {
+            $now = $time;
+            $during[] = send($a, post());
+        }
+    }], ['store' => new MemoryStore(function () use (&$now) {
         return $now;
-    });
-    // A lock of a request that never finished, at the store key of the next request.
-    $store->claim(Scope::storeKey('anonymous', 'POST', '/orders', KEY), 'any', 60_000);
-    $a = app([], ['store' => $store]);
-    $now = 30_000;
-    expect(send($a, post())->getStatusCode())->toBe(422);
-    $now = 61_000;
+    }), 'lockTimeout' => 2_000]);
     expect(send($a, post())->getStatusCode())->toBe(201);
-    expect($a->handler->count)->toBe(1);
+    expect(array_map(fn (ResponseInterface $response) => $response->getStatusCode(), $during))->toBe([409, 201]);
+    expect($during[1]->hasHeader('Idempotent-Replayed'))->toBeFalse();
+    expect($a->handler->count)->toBe(2);
 });
 
 test('NFR-2: a replay has the allowed headers, and never Set-Cookie', function () {

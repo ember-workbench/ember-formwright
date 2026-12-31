@@ -6,7 +6,10 @@ from __future__ import annotations
 import asyncio
 import json
 import shutil
+import sys
+import threading
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -40,15 +43,27 @@ def test_the_memory_store_drops_expired_records() -> None:
     assert len(store) == 1
 
 
-def test_the_memory_store_keeps_its_own_copy_of_a_response() -> None:
+def test_the_memory_store_claims_each_contended_key_one_time() -> None:
+    """The workers claim the same keys in the same order, so they contend for each key.
+
+    The one key of the store suite does not always see a claim that is not atomic.
+    """
+    workers, keys = 8, 3_000
     store = MemoryStore()
-    claim = store.claim("k", FP, 60)
-    assert isinstance(claim, Claimed)
-    body = bytearray(b"abc")
-    store.complete("k", claim.token, SavedResponse(200, (), bytes(body)), 60)
-    body[0] = 0
-    again = store.claim("k", FP, 60)
-    assert again.response.body == b"abc"
+    barrier = threading.Barrier(workers)
+
+    def work() -> int:
+        barrier.wait()
+        return sum(isinstance(store.claim(f"k{i}", FP, 60), Claimed) for i in range(keys))
+
+    interval = sys.getswitchinterval()
+    sys.setswitchinterval(1e-6)
+    try:
+        with ThreadPoolExecutor(workers) as pool:
+            claimed = [pool.submit(work) for _ in range(workers)]
+            assert sum(future.result() for future in claimed) == keys
+    finally:
+        sys.setswitchinterval(interval)
 
 
 def test_the_redis_store_needs_a_client_or_a_url() -> None:
@@ -180,7 +195,6 @@ def test_on_conflict_needs_postgresql_or_sqlite() -> None:
 
 
 def test_the_django_store_purges_expired_records(django_databases: list[str]) -> None:
-    from django.core.management import call_command
 
     from formwright_idempotency.django.models import IdempotencyRecord
     from formwright_idempotency.stores import DjangoStore
@@ -193,11 +207,25 @@ def test_the_django_store_purges_expired_records(django_databases: list[str]) ->
     store.claim(f"{2:064d}", FP, 60)
     assert store.purge() == 1
     IdempotencyRecord.objects.all().delete()
+
+
+def test_the_purge_command_deletes_only_the_expired_records(django_databases: list[str]) -> None:
     from io import StringIO
 
+    from django.core.management import call_command
+
+    from formwright_idempotency.django.models import IdempotencyRecord
+    from formwright_idempotency.stores import DjangoStore
+
+    IdempotencyRecord.objects.all().delete()
+    # The command uses the real clock: the first record expired in 2001.
+    DjangoStore(now=lambda: 1_000_000_000.0).claim(f"{1:064d}", FP, 60)
+    DjangoStore().claim(f"{2:064d}", FP, 60)
     out = StringIO()
     call_command("purge_idempotency_records", stdout=out)
-    assert out.getvalue() == "Deleted 0 expired idempotency records.\n"
+    assert out.getvalue() == "Deleted 1 expired idempotency records.\n"
+    assert [record.pk for record in IdempotencyRecord.objects.all()] == [f"{2:064d}"]
+    IdempotencyRecord.objects.all().delete()
 
 
 COLUMNS = {
