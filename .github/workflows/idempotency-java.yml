@@ -62,7 +62,7 @@ jobs:
       ORG_GRADLE_PROJECT_springBootVersion: ${{ matrix.springBoot }}
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: ${{ matrix.java }}
