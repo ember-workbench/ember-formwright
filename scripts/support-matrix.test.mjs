@@ -91,10 +91,13 @@ describe('the CI jobs', () => {
       const workflow = read(`.github/workflows/idempotency-${language}.yml`)
       assert.match(workflow, /^ {2}schedule:\n {4}- cron: '\d+ \d+ \* \* \d'$/m)
       assert.match(workflow, /^ {2}workflow_dispatch:$/m)
+      // The values go through env, so the shell never reads them as code.
+      assert.match(workflow, /^ +SERVERS: \$\{\{ needs\.lanes\.outputs\.servers \}\}$/m)
       assert.match(
         workflow,
-        /pnpm conformance \$\{\{ needs\.lanes\.outputs\.servers \}\} \$\{\{ \(github\.event_name == 'schedule' \|\| github\.event_name == 'workflow_dispatch'\) && '--bench' \|\| '' \}\}/,
+        /^ +CONFORMANCE_FLAGS: \$\{\{ \(github\.event_name == 'schedule' \|\| github\.event_name == 'workflow_dispatch'\) && '--bench' \|\| '' \}\}$/m,
       )
+      assert.match(workflow, /run: pnpm conformance \$\{SERVERS\} \$\{CONFORMANCE_FLAGS\}$/m)
       // A weekly run must not stop a run of a push to main, and the reverse.
       assert.match(
         workflow,
