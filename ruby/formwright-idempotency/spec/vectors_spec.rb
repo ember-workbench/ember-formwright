@@ -4,7 +4,7 @@ require "spec_helper"
 
 # Each pure part of the engine against the shared vectors in protocol/vectors. The engines of
 # the other languages load the same files.
-RSpec.describe Formwright::Idempotency, "with the protocol vectors" do
+RSpec.describe Formwright::Idempotency do
   idempotency = described_class
 
   it "reads protocol version 1" do

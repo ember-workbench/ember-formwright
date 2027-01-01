@@ -54,8 +54,10 @@ Style/ArgumentsForwarding:
   UseAnonymousForwarding: false
 
 # The Rails conformance app is one file: its settings, its table, its controller and its routes.
+# RuboCop does not check the specs by default: a spec has its helper classes in the same file.
 Style/OneClassPerFile:
   Exclude:
+    - spec/**/*
     - conformance/rails/app.rb
 
 # A spec gives the module a short local name, and some make one example for each row of the vectors.
