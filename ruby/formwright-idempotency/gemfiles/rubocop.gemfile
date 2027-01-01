@@ -1,0 +1,10 @@
+# frozen_string_literal: true
+
+# The linter. It has a Gemfile of its own, so the lanes do not change. The job "rubocop" of CI sets
+# BUNDLE_GEMFILE to this file. CI.md tells how to run it.
+source "https://rubygems.org"
+
+group :development do
+  gem "rubocop", "~> 1.71"
+  gem "rubocop-rspec", "~> 3.4"
+end

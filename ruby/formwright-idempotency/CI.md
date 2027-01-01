@@ -51,6 +51,17 @@ For each lane, with Redis and PostgreSQL as services:
    `pnpm conformance $(node scripts/support-matrix.mjs servers ruby)`. This starts the apps
    `rails`, `rack`, `rails-redis` and `rails-sql`. Each app must pass 38 of 38 cases.
 
+One more job, `rubocop`, runs the linter one time. `.rubocop.yml` has its rules. The linter has a
+Gemfile of its own, `gemfiles/rubocop.gemfile`, so it does not change the gems of a lane. To run it
+in `ruby/formwright-idempotency`:
+
+```bash
+export BUNDLE_GEMFILE="$PWD/gemfiles/rubocop.gemfile"
+bundle install
+bundle exec rubocop
+unset BUNDLE_GEMFILE
+```
+
 ## 4. Run a lane on your computer
 
 Start Redis and PostgreSQL in Docker:
