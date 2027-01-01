@@ -1,4 +1,9 @@
 version: 2
+multi-ecosystem-groups:
+  dependencies:
+    schedule:
+      interval: 'weekly'
+
 updates:
   # The npm ecosystem covers pnpm workspaces; it updates the root pnpm-lock.yaml.
   # Every workspace package is listed so its own package.json is kept current too.
@@ -9,17 +14,12 @@ updates:
       - '/test-app'
       - '/docs-app'
       - '/examples/*'
-    schedule:
-      interval: 'weekly'
-    open-pull-requests-limit: 5
+    patterns: ['*']
+    multi-ecosystem-group: 'dependencies'
     groups:
-      # One PR a week for everything that shouldn't break anything.
-      minor-and-patch:
-        update-types: ['minor', 'patch']
-      # Ember's packages move together; review their majors together.
-      ember:
-        patterns: ['ember-*', '@ember/*', '@embroider/*', '@glimmer/*', '@glint/*']
-        update-types: ['major']
+      npm-security:
+        applies-to: 'security-updates'
+        patterns: ['*']
     ignore:
       # Kolay 5.4 needs typedoc's TypeScript range and a patched ember-repl@8.2.3
       # (see patchedDependencies in pnpm-workspace.yaml); upgrade those by hand.
@@ -29,8 +29,8 @@ updates:
 
   - package-ecosystem: 'github-actions'
     directory: '/'
-    schedule:
-      interval: 'weekly'
-    groups:
-      actions:
-        patterns: ['*']
+    patterns: ['*']
+    multi-ecosystem-group: 'dependencies'
+    # The shared release kit writes this workflow.
+    exclude-paths:
+      - '.github/workflows/release.yml'
