@@ -450,6 +450,16 @@ def test_an_old_token_cannot_complete_or_release_a_newer_claim(store: Subject) -
     assert store.claim(k, FP, store.unit) == InFlight(NEW)
 
 
+def test_a_token_works_only_for_the_key_of_its_claim(store: Subject) -> None:
+    first, second = key(), key()
+    claim = claimed(store.claim(first, FP, store.unit))
+    claimed(store.claim(second, NEW, store.unit))
+    store.complete(second, claim.token, RESPONSE, 86_400)
+    store.release(second, claim.token)
+    assert store.claim(first, FP, store.unit) == InFlight(FP)
+    assert store.claim(second, FP, store.unit) == InFlight(NEW)
+
+
 def test_a_completed_record_cannot_be_released_or_completed_again(store: Subject) -> None:
     k = key()
     claim = claimed(store.claim(k, FP, store.unit))
