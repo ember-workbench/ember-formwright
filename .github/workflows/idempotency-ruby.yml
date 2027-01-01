@@ -27,7 +27,9 @@ jobs:
       matrix: ${{ steps.support.outputs.matrix }}
       servers: ${{ steps.support.outputs.servers }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - id: support
         run: |
           echo "matrix=$(node scripts/support-matrix.mjs lanes ruby)" >> "$GITHUB_OUTPUT"
@@ -62,23 +64,30 @@ jobs:
       # gives its environment to each app, so `bundle exec puma` in servers.d uses the lane too.
       BUNDLE_GEMFILE: ${{ github.workspace }}/ruby/formwright-idempotency/gemfiles/${{ matrix.lane }}.gemfile
     steps:
-      - uses: actions/checkout@v7
-      - uses: ruby/setup-ruby@v1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
         with:
           ruby-version: ${{ matrix.ruby }}
           bundler-cache: true
           working-directory: ruby/formwright-idempotency
       - name: Check the versions of the lane against protocol/support.json
-        run: bundle exec ruby gemfiles/check_lane.rb ${{ matrix.lane }}
+        env:
+          LANE: ${{ matrix.lane }}
+        run: bundle exec ruby gemfiles/check_lane.rb ${LANE}
         working-directory: ruby/formwright-idempotency
       - run: bundle exec rspec
         working-directory: ruby/formwright-idempotency
       # The conformance runner is TypeScript, on Node 24.
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @ember-formwright/idempotency --filter @ember-formwright/idempotency-conformance build
-      - run: pnpm conformance ${{ needs.lanes.outputs.servers }} ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '--bench' || '' }}
+      - env:
+          SERVERS: ${{ needs.lanes.outputs.servers }}
+          CONFORMANCE_FLAGS: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '--bench' || '' }}
+        run: pnpm conformance ${SERVERS} ${CONFORMANCE_FLAGS}

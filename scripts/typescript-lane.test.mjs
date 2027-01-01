@@ -89,15 +89,16 @@ describe('the TypeScript CI job', () => {
       for (const { dir, name } of packages) {
         const add = `pnpm --filter ${manifest(dir).name} add --save-dev `
         const line = lines.find(text => text.trim().startsWith(add)) ?? ''
-        assert.ok(line.includes(`"${name}@^\${{ matrix.${key} }}"`), `${add}"${name}@^…"`)
+        const version = `${key.toUpperCase()}_VERSION`
+        assert.ok(workflow.includes(`${version}: \${{ matrix.${key} }}\n`), version)
+        assert.ok(line.includes(`"${name}@^\${${version}}"`), `${add}"${name}@^…"`)
       }
     }
   })
 
   it('compares the versions with the lane in its last step, through pnpm', () => {
-    assert.match(
-      steps.at(-1) ?? '',
-      /run: pnpm exec node scripts\/typescript-lane\.mjs \$\{\{ matrix\.lane \}\}\s*$/,
-    )
+    const last = steps.at(-1) ?? ''
+    assert.match(last, /LANE: \$\{\{ matrix\.lane \}\}\n/)
+    assert.match(last, /run: pnpm exec node scripts\/typescript-lane\.mjs \$\{LANE\}\s*$/)
   })
 })

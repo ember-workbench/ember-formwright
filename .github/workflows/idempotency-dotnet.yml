@@ -27,7 +27,9 @@ jobs:
       matrix: ${{ steps.support.outputs.matrix }}
       servers: ${{ steps.support.outputs.servers }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - id: support
         run: |
           echo "matrix=$(node scripts/support-matrix.mjs lanes dotnet)" >> "$GITHUB_OUTPUT"
@@ -62,23 +64,30 @@ jobs:
       # The start command of each conformance app builds and runs the app on this target framework.
       FW_IDEM_DOTNET_FRAMEWORK: net${{ matrix.dotnet }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       # The .NET 11 SDK builds the two target frameworks, as for a release. The net10.0 tests and
       # apps need the .NET 10 runtime, so the job installs the two SDKs.
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: |
             10.0.x
             11.0.x
       - run: dotnet restore dotnet/Formwright.Idempotency.sln
       - run: dotnet build dotnet/Formwright.Idempotency.sln --no-restore
-      - run: dotnet test dotnet/Formwright.Idempotency.sln --no-build --framework net${{ matrix.dotnet }}
+      - env:
+          DOTNET_VERSION: ${{ matrix.dotnet }}
+        run: dotnet test dotnet/Formwright.Idempotency.sln --no-build --framework net${DOTNET_VERSION}
       # The conformance runner is TypeScript, on Node 24.
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @ember-formwright/idempotency --filter @ember-formwright/idempotency-conformance build
-      - run: pnpm conformance ${{ needs.lanes.outputs.servers }} ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '--bench' || '' }}
+      - env:
+          SERVERS: ${{ needs.lanes.outputs.servers }}
+          CONFORMANCE_FLAGS: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '--bench' || '' }}
+        run: pnpm conformance ${SERVERS} ${CONFORMANCE_FLAGS}
