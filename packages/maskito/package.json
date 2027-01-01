@@ -72,7 +72,7 @@
   "devDependencies": {
     "@babel/core": "^7.29.7",
     "@babel/plugin-transform-typescript": "^7.29.7",
-    "@babel/runtime": "^7.29.13",
+    "@babel/runtime": "^7.29.14",
     "@ember-formwright/ember": "workspace:*",
     "@ember-formwright/test-support": "workspace:*",
     "@ember/library-tsconfig": "^3.0.0",
