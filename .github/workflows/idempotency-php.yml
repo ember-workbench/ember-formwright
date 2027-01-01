@@ -27,7 +27,9 @@ jobs:
       matrix: ${{ steps.support.outputs.matrix }}
       servers: ${{ steps.support.outputs.servers }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - id: support
         run: |
           echo "matrix=$(node scripts/support-matrix.mjs lanes php)" >> "$GITHUB_OUTPUT"
@@ -70,8 +72,10 @@ jobs:
       # symfony/flex (a tool of setup-php) keeps each Symfony component on the version of the lane.
       SYMFONY_REQUIRE: ${{ matrix.symfony }}.*
     steps:
-      - uses: actions/checkout@v7
-      - uses: shivammathur/setup-php@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: ${{ matrix.php }}
           extensions: intl, pcntl, posix, pdo_sqlite, pdo_pgsql, pdo_mysql, redis
@@ -80,13 +84,17 @@ jobs:
       # The packages are libraries with no composer.lock, so composer update installs the newest
       # versions that the lane allows.
       - name: Install the packages on the versions of the lane
+        env:
+          LARAVEL_VERSION: ${{ matrix.laravel }}
         run: |
           composer update --no-interaction --no-progress --working-dir=php/formwright-idempotency
           composer update --no-interaction --no-progress --working-dir=php/formwright-idempotency-laravel \
-            --with "laravel/framework:^${{ matrix.laravel }}.0"
+            --with "laravel/framework:^${LARAVEL_VERSION}.0"
           composer update --no-interaction --no-progress --working-dir=php/formwright-idempotency-symfony
       - name: Check the versions of the lane
-        run: php php/lane/check.php ${{ matrix.lane }}
+        env:
+          LANE: ${{ matrix.lane }}
+        run: php php/lane/check.php ${LANE}
       - run: vendor/bin/pest
         working-directory: php/formwright-idempotency
       - run: vendor/bin/pest
@@ -94,11 +102,14 @@ jobs:
       - run: vendor/bin/pest
         working-directory: php/formwright-idempotency-symfony
       # The conformance runner is TypeScript, on Node 24.
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @ember-formwright/idempotency --filter @ember-formwright/idempotency-conformance build
-      - run: pnpm conformance ${{ needs.lanes.outputs.servers }} ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '--bench' || '' }}
+      - env:
+          SERVERS: ${{ needs.lanes.outputs.servers }}
+          CONFORMANCE_FLAGS: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '--bench' || '' }}
+        run: pnpm conformance ${SERVERS} ${CONFORMANCE_FLAGS}

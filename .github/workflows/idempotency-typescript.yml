@@ -27,7 +27,9 @@ jobs:
       matrix: ${{ steps.support.outputs.matrix }}
       servers: ${{ steps.support.outputs.servers }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - id: support
         run: |
           echo "matrix=$(node scripts/support-matrix.mjs lanes typescript)" >> "$GITHUB_OUTPUT"
@@ -67,9 +69,11 @@ jobs:
       FW_IDEM_POSTGRES_URL: postgres://postgres:postgres@127.0.0.1:5432/fw_idem
       FW_IDEM_MYSQL_URL: mysql://root:root@127.0.0.1:3306/fw_idem
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ matrix.node }}
           cache: pnpm
@@ -84,16 +88,27 @@ jobs:
       # their own Express and Fastify. scripts/typescript-lane.mjs lists the packages.
       - name: Install the frameworks of the lane
         if: matrix.lane != 'newest'
+        env:
+          HONO_VERSION: ${{ matrix.hono }}
+          EXPRESS_VERSION: ${{ matrix.express }}
+          KOA_VERSION: ${{ matrix.koa }}
+          FASTIFY_VERSION: ${{ matrix.fastify }}
+          NEST_VERSION: ${{ matrix.nest }}
         run: |
-          pnpm --filter @ember-formwright/idempotency add --save-dev "hono@^${{ matrix.hono }}"
-          pnpm --filter @ember-formwright/idempotency-express add --save-dev "express@^${{ matrix.express }}" "@types/express@^${{ matrix.express }}"
-          pnpm --filter @ember-formwright/idempotency-koa add --save-dev "koa@^${{ matrix.koa }}" "@types/koa@^${{ matrix.koa }}"
-          pnpm --filter @ember-formwright/idempotency-fastify add --save-dev "fastify@^${{ matrix.fastify }}" "@fastify/multipart@^8"
-          pnpm --filter @ember-formwright/idempotency-nest add --save-dev "@nestjs/common@^${{ matrix.nest }}" "@nestjs/core@^${{ matrix.nest }}" "@nestjs/platform-express@^${{ matrix.nest }}" "@nestjs/platform-fastify@^${{ matrix.nest }}"
+          pnpm --filter @ember-formwright/idempotency add --save-dev "hono@^${HONO_VERSION}"
+          pnpm --filter @ember-formwright/idempotency-express add --save-dev "express@^${EXPRESS_VERSION}" "@types/express@^${EXPRESS_VERSION}"
+          pnpm --filter @ember-formwright/idempotency-koa add --save-dev "koa@^${KOA_VERSION}" "@types/koa@^${KOA_VERSION}"
+          pnpm --filter @ember-formwright/idempotency-fastify add --save-dev "fastify@^${FASTIFY_VERSION}" "@fastify/multipart@^8"
+          pnpm --filter @ember-formwright/idempotency-nest add --save-dev "@nestjs/common@^${NEST_VERSION}" "@nestjs/core@^${NEST_VERSION}" "@nestjs/platform-express@^${NEST_VERSION}" "@nestjs/platform-fastify@^${NEST_VERSION}"
       - run: pnpm --filter "./packages/idempotency*" build
       - run: pnpm --filter "./packages/idempotency*" test
-      - run: pnpm conformance ${{ needs.lanes.outputs.servers }} ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '--bench' || '' }}
+      - env:
+          SERVERS: ${{ needs.lanes.outputs.servers }}
+          CONFORMANCE_FLAGS: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '--bench' || '' }}
+        run: pnpm conformance ${SERVERS} ${CONFORMANCE_FLAGS}
       # The Node and each framework that ran are the versions of the lane. pnpm exec runs the
       # check on the Node that pnpm gave to the tests and the apps.
       - name: Check the versions of the lane against protocol/support.json
-        run: pnpm exec node scripts/typescript-lane.mjs ${{ matrix.lane }}
+        env:
+          LANE: ${{ matrix.lane }}
+        run: pnpm exec node scripts/typescript-lane.mjs ${LANE}
