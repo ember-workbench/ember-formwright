@@ -18,7 +18,6 @@
         "dotnet/src/Formwright.Idempotency": 85,
         "dotnet/src/Formwright.Idempotency.EntityFrameworkCore": 85,
         "java/conformance": 85,
-        "java/formwright-idempotency-core": 83,
         "java/formwright-idempotency-spring-boot-starter": 85,
         "packages/idempotency": 85,
         "packages/idempotency-conformance": 85,

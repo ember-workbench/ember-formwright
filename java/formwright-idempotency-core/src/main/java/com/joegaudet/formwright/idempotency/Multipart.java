@@ -2,6 +2,7 @@ package com.joegaudet.formwright.idempotency;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -44,22 +45,28 @@ public final class Multipart {
       return Optional.empty();
     }
     String[] pieces = contentType.split(";", -1);
-    if (!pieces[0].trim().toLowerCase(Locale.ROOT).equals("multipart/form-data")) {
+    if (!isName(pieces[0], "multipart/form-data")) {
       return Optional.empty();
     }
-    for (int i = 1; i < pieces.length; i++) {
-      String parameter = pieces[i];
-      int equals = parameter.indexOf('=');
-      if (equals < 0 || !parameter.substring(0, equals).trim().toLowerCase(Locale.ROOT).equals("boundary")) {
-        continue;
-      }
-      String value = parameter.substring(equals + 1).trim();
-      if (value.length() >= 2 && value.startsWith("\"") && value.endsWith("\"")) {
-        value = value.substring(1, value.length() - 1);
-      }
-      return value.isEmpty() ? Optional.empty() : Optional.of(value);
-    }
-    return Optional.empty();
+    return Arrays.stream(pieces, 1, pieces.length)
+        .filter(Multipart::isBoundary)
+        .findFirst()
+        .map(parameter -> unquote(parameter.substring(parameter.indexOf('=') + 1).trim()))
+        .filter(value -> !value.isEmpty());
+  }
+
+  private static boolean isBoundary(String parameter) {
+    int equals = parameter.indexOf('=');
+    return equals >= 0 && isName(parameter.substring(0, equals), "boundary");
+  }
+
+  private static boolean isName(String text, String name) {
+    return text.trim().toLowerCase(Locale.ROOT).equals(name);
+  }
+
+  private static String unquote(String value) {
+    boolean quoted = value.length() >= 2 && value.startsWith("\"") && value.endsWith("\"");
+    return quoted ? value.substring(1, value.length() - 1) : value;
   }
 
   /**
@@ -76,34 +83,46 @@ public final class Multipart {
     byte[] next = new byte[delimiter.length + 2];
     System.arraycopy(CRLF, 0, next, 0, 2);
     System.arraycopy(delimiter, 0, next, 2, delimiter.length);
-    int position;
-    if (startsWith(body, delimiter, 0)) {
-      position = 0;
-    } else {
-      int found = indexOf(body, next, 0);
-      if (found < 0) {
-        return Optional.empty();
-      }
-      position = found + 2;
+    int first = firstDelimiter(body, delimiter, next);
+    if (first < 0) {
+      return Optional.empty();
     }
+    int position = first + delimiter.length;
     List<Range> parts = new ArrayList<>();
-    while (true) {
-      position += delimiter.length;
-      if (position + 1 < body.length && body[position] == DASH && body[position + 1] == DASH) {
-        return Optional.of(parts);
-      }
-      int lineEnd = indexOf(body, CRLF, position);
-      if (lineEnd < 0) {
+    while (!isClosing(body, position)) {
+      Optional<Range> part = partAfter(body, next, position);
+      if (part.isEmpty()) {
         return Optional.empty();
       }
-      int start = lineEnd + 2;
-      int end = indexOf(body, next, start);
-      if (end < 0) {
-        return Optional.empty();
-      }
-      parts.add(new Range(start, end));
-      position = end + 2;
+      parts.add(part.get());
+      position = part.get().end() + next.length;
     }
+    return Optional.of(parts);
+  }
+
+  /** The index of the first delimiter: at the start of the body, or after a line end. Else -1. */
+  private static int firstDelimiter(byte[] body, byte[] delimiter, byte[] next) {
+    if (startsWith(body, delimiter, 0)) {
+      return 0;
+    }
+    int found = indexOf(body, next, 0);
+    return found < 0 ? -1 : found + CRLF.length;
+  }
+
+  /** Whether the delimiter that ends at {@code position} is the closing one: two dashes follow it. */
+  private static boolean isClosing(byte[] body, int position) {
+    return position + 1 < body.length && body[position] == DASH && body[position + 1] == DASH;
+  }
+
+  /** The part after the delimiter that ends at {@code position}. Empty when the part has no end. */
+  private static Optional<Range> partAfter(byte[] body, byte[] next, int position) {
+    int lineEnd = indexOf(body, CRLF, position);
+    if (lineEnd < 0) {
+      return Optional.empty();
+    }
+    int start = lineEnd + CRLF.length;
+    int end = indexOf(body, next, start);
+    return end < 0 ? Optional.empty() : Optional.of(new Range(start, end));
   }
 
   private static boolean startsWith(byte[] haystack, byte[] needle, int from) {

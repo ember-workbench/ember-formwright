@@ -13,6 +13,10 @@ import java.util.Map;
  */
 public final class Json {
 
+  /** The characters with a short escape. Each has its letter at the same index of the letters. */
+  private static final String ESCAPED = "\"\\\b\f\n\r\t";
+  private static final String ESCAPE_LETTERS = "\"\\bfnrt";
+
   private final String text;
   private int position;
 
@@ -55,36 +59,42 @@ public final class Json {
     switch (value) {
       case null -> out.append("null");
       case CharSequence string -> writeString(string, out);
+      case Map<?, ?> map -> writeObject(map, out);
+      case Iterable<?> items -> writeArray(items, out);
+      default -> writeScalar(value, out);
+    }
+  }
+
+  private static void writeObject(Map<?, ?> map, StringBuilder out) {
+    out.append('{');
+    String separator = "";
+    for (Map.Entry<?, ?> entry : map.entrySet()) {
+      out.append(separator);
+      separator = ",";
+      writeString((String) entry.getKey(), out);
+      out.append(':');
+      write(entry.getValue(), out);
+    }
+    out.append('}');
+  }
+
+  private static void writeArray(Iterable<?> items, StringBuilder out) {
+    out.append('[');
+    String separator = "";
+    for (Object item : items) {
+      out.append(separator);
+      separator = ",";
+      write(item, out);
+    }
+    out.append(']');
+  }
+
+  private static void writeScalar(Object value, StringBuilder out) {
+    switch (value) {
       case Boolean bool -> out.append(bool);
       case Double number when number.isNaN() || number.isInfinite() ->
           throw new IllegalArgumentException("JSON has no " + number);
       case Number number -> out.append(number);
-      case Map<?, ?> map -> {
-        out.append('{');
-        boolean first = true;
-        for (Map.Entry<?, ?> entry : map.entrySet()) {
-          if (!first) {
-            out.append(',');
-          }
-          first = false;
-          writeString((String) entry.getKey(), out);
-          out.append(':');
-          write(entry.getValue(), out);
-        }
-        out.append('}');
-      }
-      case Iterable<?> items -> {
-        out.append('[');
-        boolean first = true;
-        for (Object item : items) {
-          if (!first) {
-            out.append(',');
-          }
-          first = false;
-          write(item, out);
-        }
-        out.append(']');
-      }
       default -> throw new IllegalArgumentException("Cannot write " + value.getClass().getName() + " as JSON");
     }
   }
@@ -92,25 +102,20 @@ public final class Json {
   private static void writeString(CharSequence string, StringBuilder out) {
     out.append('"');
     for (int i = 0; i < string.length(); i++) {
-      char c = string.charAt(i);
-      switch (c) {
-        case '"' -> out.append("\\\"");
-        case '\\' -> out.append("\\\\");
-        case '\n' -> out.append("\\n");
-        case '\r' -> out.append("\\r");
-        case '\t' -> out.append("\\t");
-        case '\b' -> out.append("\\b");
-        case '\f' -> out.append("\\f");
-        default -> {
-          if (c < 0x20) {
-            out.append(String.format("\\u%04x", (int) c));
-          } else {
-            out.append(c);
-          }
-        }
-      }
+      writeCharacter(string.charAt(i), out);
     }
     out.append('"');
+  }
+
+  private static void writeCharacter(char c, StringBuilder out) {
+    int escape = ESCAPED.indexOf(c);
+    if (escape >= 0) {
+      out.append('\\').append(ESCAPE_LETTERS.charAt(escape));
+    } else if (c < 0x20) {
+      out.append(String.format("\\u%04x", (int) c));
+    } else {
+      out.append(c);
+    }
   }
 
   private Object value() {
@@ -122,14 +127,20 @@ public final class Json {
       case '{' -> object();
       case '[' -> array();
       case '"' -> string();
+      default -> scalar(c);
+    };
+  }
+
+  private Object scalar(char first) {
+    return switch (first) {
       case 't' -> literal("true", Boolean.TRUE);
       case 'f' -> literal("false", Boolean.FALSE);
       case 'n' -> literal("null", null);
       default -> {
-        if (c == '-' || (c >= '0' && c <= '9')) {
-          yield number();
+        if (first != '-' && !isDigit(first)) {
+          throw error("unexpected character");
         }
-        throw error("unexpected character");
+        yield number();
       }
     };
   }
@@ -143,16 +154,7 @@ public final class Json {
       return map;
     }
     while (true) {
-      skipSpace();
-      if (peek() != '"') {
-        throw error("a key must be a string");
-      }
-      String key = string();
-      skipSpace();
-      expect(':');
-      skipSpace();
-      map.put(key, value());
-      skipSpace();
+      member(map);
       char c = next();
       if (c == '}') {
         return map;
@@ -161,6 +163,20 @@ public final class Json {
         throw error("expected , or }");
       }
     }
+  }
+
+  /** Reads one key and its value, with the spaces before and after them. */
+  private void member(Map<String, Object> map) {
+    skipSpace();
+    if (peek() != '"') {
+      throw error("a key must be a string");
+    }
+    String key = string();
+    skipSpace();
+    expect(':');
+    skipSpace();
+    map.put(key, value());
+    skipSpace();
   }
 
   private List<Object> array() {
@@ -188,83 +204,96 @@ public final class Json {
   private String string() {
     expect('"');
     StringBuilder out = new StringBuilder();
-    while (true) {
-      char c = next();
-      if (c == '"') {
-        return out.toString();
-      }
+    for (char c = next(); c != '"'; c = next()) {
       if (c < 0x20) {
         throw error("a control character in a string");
       }
-      if (c != '\\') {
-        out.append(c);
-        continue;
-      }
-      char escape = next();
-      switch (escape) {
-        case '"' -> out.append('"');
-        case '\\' -> out.append('\\');
-        case '/' -> out.append('/');
-        case 'b' -> out.append('\b');
-        case 'f' -> out.append('\f');
-        case 'n' -> out.append('\n');
-        case 'r' -> out.append('\r');
-        case 't' -> out.append('\t');
-        case 'u' -> {
-          if (position + 4 > text.length()) {
-            throw error("a short \\u escape");
-          }
-          try {
-            out.append((char) Integer.parseInt(text.substring(position, position + 4), 16));
-          } catch (NumberFormatException e) {
-            throw error("a bad \\u escape");
-          }
-          position += 4;
-        }
-        default -> throw error("a bad escape");
-      }
+      out.append(c == '\\' ? escape() : c);
+    }
+    return out.toString();
+  }
+
+  /** The character of an escape, after its backslash. */
+  private char escape() {
+    char letter = next();
+    if (letter == 'u') {
+      return unicodeEscape();
+    }
+    if (letter == '/') {
+      return letter;
+    }
+    int index = ESCAPE_LETTERS.indexOf(letter);
+    if (index < 0) {
+      throw error("a bad escape");
+    }
+    return ESCAPED.charAt(index);
+  }
+
+  private char unicodeEscape() {
+    if (position + 4 > text.length()) {
+      throw error("a short \\u escape");
+    }
+    try {
+      char c = (char) Integer.parseInt(text.substring(position, position + 4), 16);
+      position += 4;
+      return c;
+    } catch (NumberFormatException e) {
+      throw error("a bad \\u escape");
     }
   }
 
   private Object number() {
     int start = position;
-    if (peek() == '-') {
-      position++;
-    }
-    boolean whole = true;
+    skip('-');
     digits();
-    if (position < text.length() && text.charAt(position) == '.') {
-      whole = false;
-      position++;
-      digits();
-    }
-    if (position < text.length() && (text.charAt(position) == 'e' || text.charAt(position) == 'E')) {
-      whole = false;
-      position++;
-      if (position < text.length() && (text.charAt(position) == '+' || text.charAt(position) == '-')) {
-        position++;
-      }
-      digits();
-    }
+    boolean fraction = fraction();
+    boolean exponent = exponent();
     String number = text.substring(start, position);
-    if (whole) {
-      try {
-        return Long.parseLong(number);
-      } catch (NumberFormatException e) {
-        return Double.parseDouble(number);
-      }
+    return fraction || exponent ? (Object) Double.parseDouble(number) : wholeNumber(number);
+  }
+
+  /** Reads a fraction. Gives {@code false} when the number has none. */
+  private boolean fraction() {
+    if (!skip('.')) {
+      return false;
     }
-    return Double.parseDouble(number);
+    digits();
+    return true;
+  }
+
+  /** Reads an exponent. Gives {@code false} when the number has none. */
+  private boolean exponent() {
+    if (!skip('e') && !skip('E')) {
+      return false;
+    }
+    if (!skip('+')) {
+      skip('-');
+    }
+    digits();
+    return true;
+  }
+
+  /** A {@link Long}, or a {@link Double} for a number that is too big for it. */
+  private static Object wholeNumber(String number) {
+    try {
+      return Long.parseLong(number);
+    } catch (NumberFormatException e) {
+      return Double.parseDouble(number);
+    }
   }
 
   private void digits() {
     int start = position;
-    while (position < text.length() && text.charAt(position) >= '0' && text.charAt(position) <= '9') {
+    while (position < text.length() && isDigit(text.charAt(position))) {
       position++;
     }
     if (position == start) {
       throw error("expected a digit");
     }
+  }
+
+  private static boolean isDigit(char c) {
+    return c >= '0' && c <= '9';
   }
 
   private Object literal(String word, Object value) {
@@ -283,6 +312,15 @@ public final class Json {
       }
       position++;
     }
+  }
+
+  /** Goes past the next character when it is {@code c}. */
+  private boolean skip(char c) {
+    if (position >= text.length() || text.charAt(position) != c) {
+      return false;
+    }
+    position++;
+    return true;
   }
 
   private char peek() {
