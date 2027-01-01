@@ -87,9 +87,13 @@ cd go/idempotency
 test -z "$("$(go env GOROOT)/bin/gofmt" -l .)"
 go vet ./...
 go mod tidy -diff
+go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.14.0
+"$(go env GOPATH)/bin/golangci-lint" run ./...
 go test -race -count=1 -v ./... | tee /tmp/go-test.log
 ! grep -e '--- SKIP' /tmp/go-test.log
 ```
+
+The workflow runs `golangci-lint` on the newest lane only. `.golangci.yml` has its rules.
 
 With no `FW_IDEM_REDIS_URL`, the test `TestRedisStoreOnRedis` skips. With no
 `FW_IDEM_POSTGRES_URL`, the tests `TestPostgresStore` and `TestPostgresStoreOnTheRealClock`

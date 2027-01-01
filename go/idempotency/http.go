@@ -116,7 +116,8 @@ func WriteResponse(w http.ResponseWriter, response SavedResponse) {
 }
 
 func bodyAllowed(status int) bool {
-	return !(status >= 100 && status < 200) && status != http.StatusNoContent && status != http.StatusNotModified
+	interim := status >= 100 && status < 200
+	return !interim && status != http.StatusNoContent && status != http.StatusNotModified
 }
 
 // Recorder is the response writer that a middleware gives to the handler. It keeps the status
