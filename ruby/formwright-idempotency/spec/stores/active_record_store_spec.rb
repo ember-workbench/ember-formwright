@@ -63,7 +63,7 @@ RSpec.describe Formwright::Idempotency::ActiveRecordStore do
     end
   end
 
-  context "on SQLite" do
+  context "with SQLite" do
     let(:model) { SqliteSpecRecord }
     let(:store) { described_class.new(model: model, now: clock) }
 
@@ -96,7 +96,7 @@ RSpec.describe Formwright::Idempotency::ActiveRecordStore do
     end
   end
 
-  context "on PostgreSQL", postgres: true do
+  context "with PostgreSQL", :postgres do
     let(:model) { PostgresSpecRecord }
     let(:store) { described_class.new(model: model, now: clock) }
 

@@ -282,7 +282,8 @@ RSpec.describe Formwright::Idempotency::Middleware do
     options[:max_response_bytes] = 4
     post
     retry_response = post
-    expect([retry_response.status, retry_response.body, retry_response.headers["location"]]).to eq([201, "", "/orders/41"])
+    expect([retry_response.status, retry_response.body]).to eq([201, ""])
+    expect(retry_response.headers["location"]).to eq("/orders/41")
   end
 
   describe "the request body" do
@@ -331,8 +332,8 @@ RSpec.describe Formwright::Idempotency::Middleware do
     end
 
     it "a request with no rack.input has an empty body" do
-      middleware = described_class.new(->(_env) { [201, {}, ["ok"]] }, store: store,
-                                                                         on_event: ->(event) { events << event })
+      settings = { store: store, on_event: ->(event) { events << event } }
+      middleware = described_class.new(->(_env) { [201, {}, ["ok"]] }, **settings)
       env = Rack::MockRequest.env_for("/orders", method: "POST", "HTTP_IDEMPOTENCY_KEY" => key)
       env.delete("rack.input")
       status, = middleware.call(env)
@@ -452,9 +453,9 @@ RSpec.describe Formwright::Idempotency::Middleware do
       Rack::MockRequest.new(middleware).post("/orders", input: order, "HTTP_IDEMPOTENCY_KEY" => key)
       Rack::MockRequest.new(middleware).post("/orders", input: "x" * 41, "HTTP_IDEMPOTENCY_KEY" => key)
       lines = output.string.lines
-      expect(lines.grep(/DEBUG -- : \[idempotency\] claimed POST \/orders \h{64} \(\d+\.\d\d ms\)/).size).to eq(1)
-      expect(lines.grep(/DEBUG -- : \[idempotency\] saved POST \/orders/).size).to eq(1)
-      expect(lines.grep(/WARN -- : \[idempotency\] POST \/orders: the body is over max_body_bytes/).size).to eq(1)
+      expect(lines.grep(%r{DEBUG -- : \[idempotency\] claimed POST /orders \h{64} \(\d+\.\d\d ms\)}).size).to eq(1)
+      expect(lines.grep(%r{DEBUG -- : \[idempotency\] saved POST /orders}).size).to eq(1)
+      expect(lines.grep(%r{WARN -- : \[idempotency\] POST /orders: the body is over max_body_bytes}).size).to eq(1)
     end
 
     it "with no logger and no on_event, it warns about the anonymous scope on a required path" do

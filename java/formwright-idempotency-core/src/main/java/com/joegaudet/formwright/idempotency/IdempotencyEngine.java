@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
@@ -18,6 +19,14 @@ public final class IdempotencyEngine {
 
   private static final System.Logger LOGGER = System.getLogger(IdempotencyEngine.class.getPackageName());
   private static final Begin PASS = new Begin.Pass();
+
+  /** The fields of each event of a request. The store key is {@code null} until the engine knows it. */
+  private record Trace(String method, String path, String storeKey, long startedNanos) {
+
+    static Trace of(Ticket ticket) {
+      return new Trace(ticket.method(), ticket.path(), ticket.storeKey(), ticket.startedNanos());
+    }
+  }
 
   private final EngineOptions options;
   private final Set<String> methods;
@@ -62,52 +71,73 @@ public final class IdempotencyEngine {
   public Begin begin(EngineRequest request) throws IOException {
     long started = System.nanoTime();
     String method = request.method().toUpperCase(Locale.ROOT);
-    String path = request.path();
     if (!methods.contains(method)) {
       return PASS;
     }
+    Trace trace = new Trace(method, request.path(), null, started);
     KeyResult parsed = IdempotencyKey.parse(request.key());
-    if (parsed.isMissing()) {
-      return isRequired(request, path, method) ? problem(Problem.MISSING_KEY, method, path, null, started) : PASS;
-    }
     if (!parsed.isValid()) {
-      return problem(Problem.INVALID_KEY, method, path, null, started);
+      return withNoKey(request, parsed, trace);
     }
-
-    if (request.contentLength() > options.maxBodyBytes()) {
-      emit(IdempotencyEvent.Type.TOO_LARGE, method, path, null, started);
+    Optional<byte[]> body = readBody(request);
+    if (body.isEmpty()) {
+      emit(IdempotencyEvent.Type.TOO_LARGE, trace);
       return PASS;
+    }
+    return claim(request, parsed.key(), body.get(), trace);
+  }
+
+  private Begin withNoKey(EngineRequest request, KeyResult parsed, Trace trace) {
+    if (!parsed.isMissing()) {
+      return problem(Problem.INVALID_KEY, trace);
+    }
+    return isRequired(request, trace) ? problem(Problem.MISSING_KEY, trace) : PASS;
+  }
+
+  /** The body, or empty when it is over the limit. */
+  private Optional<byte[]> readBody(EngineRequest request) throws IOException {
+    if (request.contentLength() > options.maxBodyBytes()) {
+      return Optional.empty();
     }
     byte[] body = request.body().read();
-    if (body.length > options.maxBodyBytes()) {
-      emit(IdempotencyEvent.Type.TOO_LARGE, method, path, null, started);
-      return PASS;
-    }
+    return body.length > options.maxBodyBytes() ? Optional.empty() : Optional.of(body);
+  }
 
+  private Begin claim(EngineRequest request, String key, byte[] body, Trace keyless) {
     String scope = request.scope().get();
-    String key = Scopes.storeKey(scope, method, path, parsed.key());
-    if (Scopes.ANONYMOUS.equals(scope) && !anonymousReported.get() && isRequired(request, path, method)
-        && anonymousReported.compareAndSet(false, true)) {
-      emit(IdempotencyEvent.Type.ANONYMOUS_SCOPE, method, path, key, started);
+    String storeKey = Scopes.storeKey(scope, keyless.method(), keyless.path(), key);
+    Trace trace = new Trace(keyless.method(), keyless.path(), storeKey, keyless.startedNanos());
+    if (Scopes.ANONYMOUS.equals(scope)) {
+      reportAnonymousScope(request, trace);
     }
-    String print = Fingerprint.of(method, request.target(), request.contentType(), body);
-    Claim claim = options.store().claim(key, print, options.lockTimeout());
-    return switch (claim) {
-      case Claim.Claimed claimed -> {
-        emit(IdempotencyEvent.Type.CLAIMED, method, path, key, started);
-        yield new Begin.Proceed(new Ticket(key, claimed.token(), method, path, started));
-      }
-      case Claim.InFlight inFlight -> inFlight.fingerprint().equals(print)
-          ? problem(Problem.IN_PROGRESS, method, path, key, started)
-          : problem(Problem.KEY_REUSED, method, path, key, started);
-      case Claim.Completed completed -> {
-        if (!completed.fingerprint().equals(print)) {
-          yield problem(Problem.KEY_REUSED, method, path, key, started);
-        }
-        emit(IdempotencyEvent.Type.REPLAYED, method, path, key, started);
-        yield new Begin.Respond(replay(completed.response()));
-      }
+    String print = Fingerprint.of(trace.method(), request.target(), request.contentType(), body);
+    return switch (options.store().claim(storeKey, print, options.lockTimeout())) {
+      case Claim.Claimed claimed -> proceed(claimed, trace);
+      case Claim.InFlight inFlight ->
+          problem(inFlight.fingerprint().equals(print) ? Problem.IN_PROGRESS : Problem.KEY_REUSED, trace);
+      case Claim.Completed completed -> respondAgain(completed, print, trace);
     };
+  }
+
+  /** Reports one time that a required route has the anonymous scope. */
+  private void reportAnonymousScope(EngineRequest request, Trace trace) {
+    if (!anonymousReported.get() && isRequired(request, trace) && anonymousReported.compareAndSet(false, true)) {
+      emit(IdempotencyEvent.Type.ANONYMOUS_SCOPE, trace);
+    }
+  }
+
+  private Begin proceed(Claim.Claimed claimed, Trace trace) {
+    emit(IdempotencyEvent.Type.CLAIMED, trace);
+    return new Begin.Proceed(
+        new Ticket(trace.storeKey(), claimed.token(), trace.method(), trace.path(), trace.startedNanos()));
+  }
+
+  private Begin respondAgain(Claim.Completed completed, String print, Trace trace) {
+    if (!completed.fingerprint().equals(print)) {
+      return problem(Problem.KEY_REUSED, trace);
+    }
+    emit(IdempotencyEvent.Type.REPLAYED, trace);
+    return new Begin.Respond(replay(completed.response()));
   }
 
   /**
@@ -127,7 +157,7 @@ public final class IdempotencyEngine {
     SavedResponse saved = new SavedResponse(response.status(),
         ResponseRules.savedHeaders(response.headers(), options.saveHeaders()), body);
     options.store().complete(ticket.storeKey(), ticket.token(), saved, options.ttl());
-    emit(IdempotencyEvent.Type.SAVED, ticket.method(), ticket.path(), ticket.storeKey(), ticket.startedNanos());
+    emit(IdempotencyEvent.Type.SAVED, Trace.of(ticket));
   }
 
   /**
@@ -137,7 +167,7 @@ public final class IdempotencyEngine {
    */
   public void abort(Ticket ticket) {
     options.store().release(ticket.storeKey(), ticket.token());
-    emit(IdempotencyEvent.Type.RELEASED, ticket.method(), ticket.path(), ticket.storeKey(), ticket.startedNanos());
+    emit(IdempotencyEvent.Type.RELEASED, Trace.of(ticket));
   }
 
   /**
@@ -194,21 +224,22 @@ public final class IdempotencyEngine {
     };
   }
 
-  private boolean isRequired(EngineRequest request, String path, String method) {
-    return options.required().test(path, method) || request.markedRequired().getAsBoolean();
+  private boolean isRequired(EngineRequest request, Trace trace) {
+    return options.required().test(trace.path(), trace.method()) || request.markedRequired().getAsBoolean();
   }
 
-  private Begin problem(Problem problem, String method, String path, String key, long started) {
+  private Begin problem(Problem problem, Trace trace) {
     emit(switch (problem) {
       case MISSING_KEY -> IdempotencyEvent.Type.MISSING_KEY;
       case INVALID_KEY -> IdempotencyEvent.Type.INVALID_KEY;
       case IN_PROGRESS -> IdempotencyEvent.Type.IN_PROGRESS;
       case KEY_REUSED -> IdempotencyEvent.Type.KEY_REUSED;
-    }, method, path, key, started);
+    }, trace);
     return new Begin.Respond(problem.response());
   }
 
-  private void emit(IdempotencyEvent.Type type, String method, String path, String key, long started) {
-    options.onEvent().accept(new IdempotencyEvent(type, method, path, key, Duration.ofNanos(System.nanoTime() - started)));
+  private void emit(IdempotencyEvent.Type type, Trace trace) {
+    Duration duration = Duration.ofNanos(System.nanoTime() - trace.startedNanos());
+    options.onEvent().accept(new IdempotencyEvent(type, trace.method(), trace.path(), trace.storeKey(), duration));
   }
 }

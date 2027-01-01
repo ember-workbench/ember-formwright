@@ -105,15 +105,17 @@ module Formwright
         data = JSON.parse(value)
         case data["state"]
         when "in-flight" then Claim.in_flight(data.fetch("fingerprint"))
-        when "completed"
-          saved = data.fetch("response")
-          Claim.completed(data.fetch("fingerprint"), SavedResponse.new(
-                                                       status: saved.fetch("status"),
-                                                       headers: saved.fetch("headers").map { |name, header| [name, header] },
-                                                       body: saved.fetch("body").unpack1("m0")
-                                                     ))
+        when "completed" then Claim.completed(data.fetch("fingerprint"), response_of(data.fetch("response")))
         else raise StoreError, "a record has the unknown state #{data['state'].inspect}"
         end
+      end
+
+      def response_of(saved)
+        SavedResponse.new(
+          status: saved.fetch("status"),
+          headers: saved.fetch("headers").map { |name, value| [name, value] },
+          body: saved.fetch("body").unpack1("m0")
+        )
       end
 
       def script(source, key, argv)

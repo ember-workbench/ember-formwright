@@ -1,8 +1,7 @@
 # frozen_string_literal: true
 
-require "set"
-
 module Formwright
+  # What a record keeps of a response, and when (FR-5 and FR-6 of the protocol page).
   module Idempotency
     # The defaults of the options. Each time is in seconds.
     DEFAULTS = {

@@ -14,13 +14,24 @@ require "net/http"
 require "securerandom"
 require "tmpdir"
 
+# The measurement: the apps over HTTP, or in this process.
 module FW2
   ROOT = File.expand_path("..", __dir__)
   APPS = { "rails" => ["conformance/rails/config.ru", 4311], "rack" => ["conformance/rack/config.ru", 4312] }.freeze
   # The body is 10 MiB, the default max_body_bytes, so the middleware protects it.
   SIZE = 10 * 1024 * 1024
 
+  # The body that each request of a run sends.
+  Upload = Data.define(:boundary, :payload) do
+    def content_type = "multipart/form-data; boundary=#{boundary}"
+  end
+
   module_function
+
+  def new_upload
+    boundary = "fw2-#{SecureRandom.hex(16)}"
+    Upload.new(boundary: boundary, payload: body(boundary))
+  end
 
   def body(boundary)
     head = "--#{boundary}\r\nContent-Disposition: form-data; name=\"note\"\r\n\r\nFW-2\r\n" \
@@ -58,22 +69,14 @@ module FW2
 
   def run(app, with_key, requests)
     config, port = APPS.fetch(app)
-    boundary = "fw2-#{SecureRandom.hex(16)}"
-    payload = body(boundary)
-    sha = Digest::SHA256.hexdigest(payload)
-    log = File.join(Dir.tmpdir, "fw2-#{app}-#{Process.pid}.log")
-    pid = start(config, port, log)
-    times = []
-    Net::HTTP.start("127.0.0.1", port, read_timeout: 60) do |http|
-      requests.times do
-        request = Net::HTTP::Post.new("/c/fw2", "Content-Type" => "multipart/form-data; boundary=#{boundary}")
-        request["Idempotency-Key"] = %("#{SecureRandom.uuid}") if with_key
-        request.body = payload
-        started = now
-        response = http.request(request)
-        times << (now - started)
-        raise "#{app}: #{response.code} #{response.body[0, 200]}" unless response.code == "201"
-        raise "#{app}: the handler did not get the body whole" unless response.body.include?(%("bodySha256":"#{sha}"))
+    upload = new_upload
+    sha = Digest::SHA256.hexdigest(upload.payload)
+    pid = start(config, port, File.join(Dir.tmpdir, "fw2-#{app}-#{Process.pid}.log"))
+    times = Net::HTTP.start("127.0.0.1", port, read_timeout: 60) do |http|
+      Array.new(requests) do
+        time, response = timed_post(http, upload, with_key)
+        check(app, response, sha)
+        time
       end
     end
     { times: times.sort, peak: peak_kib(pid) }
@@ -81,65 +84,84 @@ module FW2
     stop(pid) if pid
   end
 
+  # @return [Array(Float, Net::HTTPResponse)] the time in ms and the response
+  def timed_post(http, upload, with_key)
+    request = Net::HTTP::Post.new("/c/fw2", "Content-Type" => upload.content_type)
+    request["Idempotency-Key"] = %("#{SecureRandom.uuid}") if with_key
+    request.body = upload.payload
+    started = now
+    response = http.request(request)
+    [now - started, response]
+  end
+
+  def check(app, response, sha)
+    raise "#{app}: #{response.code} #{response.body[0, 200]}" unless response.code == "201"
+    raise "#{app}: the handler did not get the body whole" unless response.body.include?(%("bodySha256":"#{sha}"))
+  end
+
   def over_http(requests)
     puts "Puma: #{SIZE} bytes of multipart/form-data, #{requests} requests for each mode, a new server for each mode"
-    puts format("%-6s %-7s %10s %10s %14s", "app", "key", "p50 ms", "max ms", "peak RSS MiB")
+    puts "app    key         p50 ms     max ms   peak RSS MiB"
     APPS.each_key do |app|
-      results = [false, true].to_h { |with_key| [with_key, run(app, with_key, requests)] }
-      results.each do |with_key, result|
-        times = result[:times]
-        puts format("%-6s %-7s %10.2f %10.2f %14.1f", app, with_key ? "yes" : "no", times[times.size / 2], times.last,
-                    result[:peak] / 1024.0)
-      end
-      added = results[true][:times][requests / 2] - results[false][:times][requests / 2]
-      puts format("%-6s added: %.2f ms at p50, %.1f MiB of peak RSS", app, added,
-                  (results[true][:peak] - results[false][:peak]) / 1024.0)
+      plain, keyed = [false, true].map { |with_key| run(app, with_key, requests) }
+      { "no" => plain, "yes" => keyed }.each { |key, result| puts http_row(app, key, result) }
+      added = keyed[:times][requests / 2] - plain[:times][requests / 2]
+      puts format("%<app>-6s added: %<time>.2f ms at p50, %<mib>.1f MiB of peak RSS",
+                  app: app, time: added, mib: (keyed[:peak] - plain[:peak]) / 1024.0)
     end
+  end
+
+  def http_row(app, key, result)
+    times = result[:times]
+    format("%<app>-6s %<key>-7s %<p50>10.2f %<max>10.2f %<mib>14.1f",
+           app: app, key: key, p50: times[times.size / 2], max: times.last, mib: result[:peak] / 1024.0)
   end
 
   # The same apps in this process, with no HTTP: the time of each request and the bytes that
   # Ruby allocates for it (GC off). The input is a Tempfile, as Puma gives for a big body.
   def in_process(requests)
+    apps = load_apps
+    upload = new_upload
+    puts "In process: #{requests} requests for each mode, the median"
+    puts "app    key         p50 ms    allocated MiB"
+    apps.each do |name, app|
+      plain, keyed = [false, true].map { |with_key| medians(app, upload, with_key, requests) }
+      { "no" => plain, "yes" => keyed }.each do |key, (time, mib)|
+        puts format("%<app>-6s %<key>-7s %<time>10.2f %<mib>16.1f", app: name, key: key, time: time, mib: mib)
+      end
+      puts format("%<app>-6s added: %<time>.2f ms at p50, %<mib>.1f MiB allocated",
+                  app: name, time: keyed[0] - plain[0], mib: keyed[1] - plain[1])
+    end
+  end
+
+  def load_apps
     ENV["FW_IDEM_PROFILE"] = "default"
     ENV["FW_IDEM_STORE"] = "memory"
     ENV["RAILS_ENV"] = "production"
     rack = ::Rack::Builder.parse_file(File.join(ROOT, APPS.fetch("rack")[0]))
     require File.join(ROOT, "conformance/rails/app")
-    apps = { "rails" => Rails.application, "rack" => rack.is_a?(Array) ? rack.first : rack }
-    boundary = "fw2-#{SecureRandom.hex(16)}"
-    payload = body(boundary)
-    puts "In process: #{requests} requests for each mode, the median"
-    puts format("%-6s %-7s %10s %16s", "app", "key", "p50 ms", "allocated MiB")
-    apps.each do |name, app|
-      results = [false, true].to_h do |with_key|
-        3.times { call(app, payload, boundary, with_key) }
-        samples = Array.new(requests) { call(app, payload, boundary, with_key) }
-        [with_key, [with_key, samples.map(&:first).sort[requests / 2], samples.map(&:last).sort[requests / 2]]]
-      end
-      results.each_value do |with_key, time, bytes|
-        puts format("%-6s %-7s %10.2f %16.1f", name, with_key ? "yes" : "no", time, bytes / 1_048_576.0)
-      end
-      puts format("%-6s added: %.2f ms at p50, %.1f MiB allocated", name, results[true][1] - results[false][1],
-                  (results[true][2] - results[false][2]) / 1_048_576.0)
-    end
+    { "rails" => Rails.application, "rack" => rack.is_a?(Array) ? rack.first : rack }
+  end
+
+  # @return [Array(Float, Float)] the median time in ms and the median MiB allocated
+  def medians(app, upload, with_key, requests)
+    3.times { call(app, upload, with_key) }
+    samples = Array.new(requests) { call(app, upload, with_key) }
+    times, bytes = samples.transpose
+    [times.sort[requests / 2], bytes.sort[requests / 2] / 1_048_576.0]
   end
 
   # @return [Array(Float, Integer)] the time in ms and the bytes allocated
-  def call(app, payload, boundary, with_key)
+  def call(app, upload, with_key)
     input = Tempfile.new("fw2", binmode: true)
-    input.write(payload)
+    input.write(upload.payload)
     input.rewind
-    env = ::Rack::MockRequest.env_for("/c/fw2", :method => "POST", "CONTENT_LENGTH" => payload.bytesize.to_s,
-                                                "CONTENT_TYPE" => "multipart/form-data; boundary=#{boundary}")
-    env["rack.input"] = input
-    env["HTTP_IDEMPOTENCY_KEY"] = %("#{SecureRandom.uuid}") if with_key
+    env = request_env(upload, input, with_key)
     GC.start
     GC.disable
     before = GC.stat(:malloc_increase_bytes)
     started = now
-    status, _headers, response = app.call(env)
-    response.each { |_chunk| nil }
-    response.close if response.respond_to?(:close)
+    status = answer(app, env)
     result = [now - started, GC.stat(:malloc_increase_bytes) - before]
     raise "status #{status}" unless status == 201
 
@@ -147,6 +169,24 @@ module FW2
   ensure
     GC.enable
     input&.close!
+  end
+
+  def request_env(upload, input, with_key)
+    env = ::Rack::MockRequest.env_for("/c/fw2", :method => "POST", "CONTENT_TYPE" => upload.content_type,
+                                                "CONTENT_LENGTH" => upload.payload.bytesize.to_s)
+    env["rack.input"] = input
+    env["HTTP_IDEMPOTENCY_KEY"] = %("#{SecureRandom.uuid}") if with_key
+    env
+  end
+
+  # Calls the app and reads its response, as a server does.
+  #
+  # @return [Integer] the status
+  def answer(app, env)
+    status, _headers, response = app.call(env)
+    response.each { |_chunk| nil }
+    response.close if response.respond_to?(:close)
+    status
   end
 end
 

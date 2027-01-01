@@ -3,6 +3,7 @@
 require "json"
 
 module Formwright
+  # The problems that the middleware answers (FR-7 of the protocol page).
   module Idempotency
     # The base of each problem type: the guide page.
     PROBLEM_TYPE_BASE = "https://ember-workbench.dev/formwright/guide/going-further/idempotency.md"

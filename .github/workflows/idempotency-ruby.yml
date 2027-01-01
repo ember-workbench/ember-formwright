@@ -35,6 +35,24 @@ jobs:
           echo "matrix=$(node scripts/support-matrix.mjs lanes ruby)" >> "$GITHUB_OUTPUT"
           echo "servers=$(node scripts/support-matrix.mjs servers ruby)" >> "$GITHUB_OUTPUT"
 
+  # The linter does not need a lane, so it has a job and a Gemfile of its own.
+  rubocop:
+    name: rubocop
+    runs-on: ubuntu-latest
+    env:
+      BUNDLE_GEMFILE: ${{ github.workspace }}/ruby/formwright-idempotency/gemfiles/rubocop.gemfile
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
+        with:
+          ruby-version: '3.4'
+          bundler-cache: true
+          working-directory: ruby/formwright-idempotency
+      - run: bundle exec rubocop
+        working-directory: ruby/formwright-idempotency
+
   test:
     name: ruby (${{ matrix.lane }}, Ruby ${{ matrix.ruby }}, Rails ${{ matrix.rails }}, Rack ${{ matrix.rack }})
     needs: lanes

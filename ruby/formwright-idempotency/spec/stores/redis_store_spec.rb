@@ -5,7 +5,7 @@ require "redis"
 
 # The Redis store against a real Redis. Each example has its own key prefix, and the examples
 # delete only their own keys.
-RSpec.describe Formwright::Idempotency::RedisStore, redis: true do
+RSpec.describe Formwright::Idempotency::RedisStore, :redis do
   let(:redis) { Redis.new(url: ENV.fetch("FW_IDEM_REDIS_URL")) }
   let(:prefix) { "fw-idem-spec:#{SecureRandom.hex(6)}:" }
   let(:store) { described_class.new(redis, prefix: prefix) }

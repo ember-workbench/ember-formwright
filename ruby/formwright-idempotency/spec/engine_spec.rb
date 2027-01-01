@@ -18,10 +18,14 @@ RSpec.describe Formwright::Idempotency::Engine do
   def request(engine, method: "POST", path: "/orders", query: "", header: %("#{key}"), body: order,
               content_type: "application/json", content_length: nil, scope: "anonymous")
     reads = 0
+    read = lambda do
+      reads += 1
+      body.b
+    end
     result = engine.begin(
       request_method: method, path: path, target: query.empty? ? path : "#{path}?#{query}",
       key: header, content_type: content_type, content_length: content_length,
-      scope: -> { scope }, body: -> { reads += 1; body.b }
+      scope: -> { scope }, body: read
     )
     [result, reads]
   end
@@ -162,12 +166,12 @@ RSpec.describe Formwright::Idempotency::Engine do
   end
 
   it "NFR-2: a record keeps the allowed headers and save_headers, and never Set-Cookie" do
-    e = engine(save_headers: ["X-Saved", "Set-Cookie"])
+    e = engine(save_headers: %w[X-Saved Set-Cookie])
     first, = request(e)
-    headers = [%w[Content-Type application/json], %w[Set-Cookie a=1], %w[X-Saved 1], %w[X-Other 1], %w[ETag "1"]]
+    headers = [%w[Content-Type application/json], %w[Set-Cookie a=1], %w[X-Saved 1], %w[X-Other 1], ["ETag", '"1"']]
     e.finish(first.ticket, saved(201, headers))
     expect(request(e).first.response.headers).to eq(
-      [%w[content-type application/json], %w[x-saved 1], %w[etag "1"], %w[idempotent-replayed true]]
+      [%w[content-type application/json], %w[x-saved 1], ["etag", '"1"'], %w[idempotent-replayed true]]
     )
   end
 
@@ -223,7 +227,8 @@ RSpec.describe Formwright::Idempotency::Engine do
 
   it "the default on_event warns for too-large and anonymous-scope only" do
     e = described_class.new(store: store, required: true, max_body_bytes: 100)
-    expect { request(e) }.to output(/\[idempotency\] POST \/orders: a required route has the anonymous scope/).to_stderr
+    anonymous = %r{\[idempotency\] POST /orders: a required route has the anonymous scope}
+    expect { request(e) }.to output(anonymous).to_stderr
     expect { request(e, body: "x" * 101) }.to output(/over max_body_bytes/).to_stderr
     expect { request(e, path: "/other", scope: "user:1") }.not_to output.to_stderr
   end

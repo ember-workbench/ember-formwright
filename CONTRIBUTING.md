@@ -91,14 +91,14 @@ conformance apps of its language on each lane of `protocol/support.json`: the ne
 previous major of each framework and language. When you change a package of a language, run its
 gate. The `CI.md` of the package gives the setup, the services and each command.
 
-| Language | Package                                                 | Gate                                                                                 |
-| -------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| Ruby     | `ruby/formwright-idempotency`                           | `bundle exec rspec`                                                                  |
-| Python   | `python/formwright-idempotency`                         | `uv run ruff check`, `uv run ruff format --check`, `uv run mypy`, `uv run pytest`    |
-| PHP      | `php/formwright-idempotency`, `-laravel` and `-symfony` | `composer install`, then `vendor/bin/pest`, in each package                          |
-| Java     | `java`                                                  | `./gradlew build`                                                                    |
-| C#       | `dotnet`                                                | `dotnet build dotnet/Formwright.Idempotency.sln`, then `dotnet test` on the solution |
-| Go       | `go/idempotency`                                        | `gofmt -l .`, `go vet ./...`, `go mod tidy -diff`, `go test -race ./...`             |
+| Language | Package                                                 | Gate                                                                                                |
+| -------- | ------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Ruby     | `ruby/formwright-idempotency`                           | `bundle exec rspec`, and `bundle exec rubocop` with the Gemfile of the linter (`CI.md`)             |
+| Python   | `python/formwright-idempotency`                         | `uv run ruff check`, `uv run ruff format --check`, `uv run mypy`, `uv run pytest`                   |
+| PHP      | `php/formwright-idempotency`, `-laravel` and `-symfony` | `composer install`, then `vendor/bin/pest`, in each package                                         |
+| Java     | `java`                                                  | `./gradlew build`                                                                                   |
+| C#       | `dotnet`                                                | `dotnet build dotnet/Formwright.Idempotency.sln`, then `dotnet test` on the solution                |
+| Go       | `go/idempotency`                                        | `gofmt -l .`, `go vet ./...`, `go mod tidy -diff`, `golangci-lint run ./...`, `go test -race ./...` |
 
 Then run the conformance apps of the language from the root:
 `pnpm conformance $(node scripts/support-matrix.mjs servers <language>)`. An app that needs

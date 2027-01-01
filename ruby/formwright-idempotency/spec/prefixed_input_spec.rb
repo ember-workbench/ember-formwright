@@ -77,8 +77,7 @@ RSpec.describe Formwright::Idempotency::Middleware::PrefixedInput do
 
   describe "#each" do
     it "gives each line of the prefix and of the rest" do
-      lines = []
-      prefixed("ab\ncd", "ef\ngh\n").each { |line| lines << line }
+      lines = prefixed("ab\ncd", "ef\ngh\n").to_enum(:each).to_a
       expect(lines).to eq(%W[ab\n cdef\n gh\n])
     end
   end
@@ -87,7 +86,7 @@ RSpec.describe Formwright::Idempotency::Middleware::PrefixedInput do
     it "closes the rest" do
       rest = StringIO.new("x")
       described_class.new("a", rest).close
-      expect(rest.closed?).to eq(true)
+      expect(rest).to be_closed
     end
 
     it "does not need a close method of the rest" do

@@ -119,7 +119,7 @@ module Formwright
       # request timeout), then goes on to the server.
       def proceed(env, ticket)
         status, headers, body = @app.call(env)
-      rescue Exception
+      rescue Exception # rubocop:disable Lint/RescueException -- the comment above gives the reason
         @engine.abort(ticket)
         raise
       else
@@ -170,7 +170,9 @@ module Formwright
       end
 
       def keep_stream(reply, body, limit)
-        recording = RecordingBody.new(body, limit) { |bytes| bytes ? finish(reply, bytes) : @engine.abort(reply.ticket) }
+        recording = RecordingBody.new(body, limit) do |bytes|
+          bytes ? finish(reply, bytes) : @engine.abort(reply.ticket)
+        end
         reply.rack(recording)
       end
 
@@ -186,7 +188,7 @@ module Formwright
       end
 
       def content_length(value)
-        Integer(value, 10) if value && value.to_s.match?(/\A\d+\z/)
+        Integer(value, 10) if value.to_s.match?(/\A\d+\z/)
       end
 
       # Reads the body up to one byte over the limit, then gives the app the full body again.

@@ -1,0 +1,83 @@
+plugins:
+  - rubocop-rspec
+
+AllCops:
+  TargetRubyVersion: 3.2
+  NewCops: enable
+  SuggestExtensions: false
+  Exclude:
+    - vendor/**/*
+
+Style/StringLiterals:
+  EnforcedStyle: double_quotes
+
+# The same limits as the Benchdog gems.
+Metrics/AbcSize:
+  Max: 35
+Metrics/MethodLength:
+  Max: 16
+Metrics/CyclomaticComplexity:
+  Max: 10
+Metrics/PerceivedComplexity:
+  Max: 10
+Metrics/ModuleLength:
+  Max: 150
+Metrics/ClassLength:
+  Max: 150
+Metrics/ParameterLists:
+  Max: 6
+  # A caller sees the name of each keyword: the options of the engine are keywords.
+  CountKeywordArgs: false
+
+# An example checks several values of one response or one record.
+RSpec/MultipleExpectations:
+  Max: 6
+RSpec/ExampleLength:
+  Max: 25
+RSpec/MultipleMemoizedHelpers:
+  # The middleware spec has one helper for each part of the stack, so an example changes only one.
+  Max: 11
+
+# Bundler.require loads the gem by its name.
+Naming/FileName:
+  Exclude:
+    - lib/formwright-idempotency.rb
+
+# save_decision is public, with the arguments of the other languages.
+Style/OptionalBooleanParameter:
+  AllowedMethods:
+    - respond_to_missing?
+    - save_decision
+
+# The name "options" has a description in the documentation of the method.
+Style/ArgumentsForwarding:
+  UseAnonymousForwarding: false
+
+# The Rails conformance app is one file: its settings, its table, its controller and its routes.
+# RuboCop does not check the specs by default: a spec has its helper classes in the same file.
+Style/OneClassPerFile:
+  Exclude:
+    - spec/**/*
+    - conformance/rails/app.rb
+
+# A spec gives the module a short local name, and some make one example for each row of the vectors.
+# No example changes these variables.
+RSpec/LeakyLocalVariable:
+  Enabled: false
+# The specs are in spec/, with no folder for the two modules of the gem.
+RSpec/SpecFilePathFormat:
+  Enabled: false
+# This spec describes a command.
+RSpec/DescribeClass:
+  Exclude:
+    - spec/generator_spec.rb
+# These specs start a Rails app or a database one time for the group. Only a context hook and an
+# instance variable can do that.
+RSpec/BeforeAfterAll:
+  Exclude:
+    - spec/railtie_spec.rb
+    - spec/stores/active_record_store_spec.rb
+RSpec/InstanceVariable:
+  Exclude:
+    - spec/railtie_spec.rb
+    - spec/stores/active_record_store_spec.rb

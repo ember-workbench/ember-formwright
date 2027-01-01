@@ -19,7 +19,7 @@ module Formwright
             yield chunk
           end
           done(@buffer || "".b)
-        rescue Exception
+        rescue Exception # rubocop:disable Lint/RescueException -- a timeout of the server releases the record too
           # Release the record, then raise the exception again.
           done(nil)
           raise
@@ -40,7 +40,8 @@ module Formwright
         end
 
         def done(bytes)
-          already, @finished = @finished, true
+          already = @finished
+          @finished = true
           @done.call(bytes) unless already
         end
       end

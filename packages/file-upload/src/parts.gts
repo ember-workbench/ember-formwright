@@ -24,7 +24,7 @@ export interface Item {
 
 interface DropzoneLabelSignature {
   Args: {
-    id: string
+    inputId: string
     active: boolean
     supported: boolean
     prompt: string
@@ -35,7 +35,7 @@ interface DropzoneLabelSignature {
 }
 
 export const DropzoneLabel: TOC<DropzoneLabelSignature> = <template>
-  <label class="fw-dropzone-label" for={{@id}}>
+  <label class="fw-dropzone-label" for={{@inputId}}>
     <svg class="fw-dropzone-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
       <path
         d="M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"
