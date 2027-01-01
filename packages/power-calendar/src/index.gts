@@ -208,6 +208,7 @@ export class DatePickerControl extends Component<DatePickerControlSignature> {
         @onClose={{this.onClose}}
         as |dd|
       >
+        {{! eslint-disable-next-line ember/template-no-unsupported-role-attributes -- a failed submit moves the focus to the element with aria-invalid }}
         <button
           type="button"
           id={{@id}}

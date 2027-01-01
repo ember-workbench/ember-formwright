@@ -344,7 +344,7 @@ export class FileUploadControl extends Component<FileUploadControlSignature> {
           />
           {{! A second way to open the picker; the input above is named by the field's label. }}
           <DropzoneLabel
-            @id={{@id}}
+            @inputId={{@id}}
             @active={{dropzone.active}}
             @supported={{dropzone.supported}}
             @prompt={{this.prompt}}

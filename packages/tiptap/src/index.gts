@@ -302,6 +302,7 @@ export class RichTextControl extends Component<RichTextControlSignature> {
       <Toolbar @control={{this}} />
       <div
         id={{@id}}
+        role="textbox"
         aria-multiline="true"
         aria-label={{@label}}
         aria-describedby={{@describedBy}}
@@ -333,6 +334,7 @@ const ToolButton: TOC<{ Args: { control: RichTextControl; tool: Tool } }> = <tem
     }}
     disabled={{@control.isDisabled @tool @control.revision}}
     data-test-fw-tool={{@tool.name}}
+    {{! eslint-disable-next-line ember/template-no-pointer-down-event-binding -- only mousedown can keep the focus in the editor; the button acts on click }}
     {{on "mousedown" @control.keepFocus}}
     {{on "click" (fn @control.run @tool)}}
   >

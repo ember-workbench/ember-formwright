@@ -462,6 +462,7 @@ export default class Field<
   })
 
   <template>
+    {{! eslint-disable-next-line ember/template-no-invalid-interactive -- the focus is on the control; its Enter and Escape come up to this element }}
     <div
       class="fw-field fw-field--{{this.controlName}}"
       data-test-fw-field={{this.path}}

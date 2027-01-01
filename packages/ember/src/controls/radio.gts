@@ -23,6 +23,7 @@ export default class Radio extends Component<ControlSignature<unknown, OptionArg
     <div class="fw-control fw-options fw-radio" data-test-fw-control={{@type}} ...attributes>
       {{#each this.options as |option index|}}
         <span class="fw-option">
+          {{! eslint-disable-next-line ember/template-no-unsupported-role-attributes -- a failed submit moves the focus to the element with aria-invalid, and the group is not focusable }}
           <input
             type="radio"
             id={{this.idFor index}}

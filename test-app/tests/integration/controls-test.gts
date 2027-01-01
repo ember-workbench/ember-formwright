@@ -296,7 +296,14 @@ module('Integration | controls', function (hooks) {
     // input that is not the control comes first.
     const Picker: TOC<ControlSignature<string>> = <template>
       <input type="hidden" value={{@value}} />
-      <div id={{@id}} role="combobox" aria-expanded="false" tabindex="0" data-test-picker>
+      <div
+        id={{@id}}
+        role="combobox"
+        aria-controls="picker-options"
+        aria-expanded="false"
+        tabindex="0"
+        data-test-picker
+      >
         {{@value}}
       </div>
     </template>

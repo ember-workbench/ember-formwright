@@ -1,7 +1,9 @@
 import { Form } from '@ember-formwright/ember'
 
 const user = { name: '', email: '' }
-const requireEmail = m => (m.email ? {} : { email: ['Email is required'] })
+function requireEmail(m) {
+  return m.email ? {} : { email: ['Email is required'] }
+}
 
 <template>
   <h1>Formwright in a classic app</h1>
