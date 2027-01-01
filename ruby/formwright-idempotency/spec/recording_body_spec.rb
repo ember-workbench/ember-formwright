@@ -32,8 +32,7 @@ RSpec.describe Formwright::Idempotency::Middleware::RecordingBody do
   end
 
   it "gives each chunk, then saves the bytes of the body" do
-    chunks = []
-    recording(source.new(%w[ab cd]), 10).each { |chunk| chunks << chunk }
+    chunks = recording(source.new(%w[ab cd]), 10).to_enum(:each).to_a
     expect([chunks, saved]).to eq([%w[ab cd], ["abcd"]])
   end
 
@@ -48,7 +47,7 @@ RSpec.describe Formwright::Idempotency::Middleware::RecordingBody do
   end
 
   it "releases the record when the body raises, and raises again" do
-    body = source.new(Enumerator.new { |out| out << "ab" && raise("lost") })
+    body = source.new(Enumerator.new { |out| (out << "ab") && raise("lost") })
     expect { recording(body, 10).each { |_chunk| nil } }.to raise_error(RuntimeError, "lost")
     expect(saved).to eq([nil])
   end

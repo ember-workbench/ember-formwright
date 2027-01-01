@@ -4,6 +4,7 @@ require "openssl"
 require "stringio"
 
 module Formwright
+  # The fingerprint of a request (FR-3 of the protocol page).
   module Idempotency
     CRLF = "\r\n".b.freeze
     DASH = 0x2d
@@ -74,7 +75,7 @@ module Formwright
       return 0 if body.start_with?(delimiter)
 
       found = body.index(CRLF + delimiter)
-      found && found + 2
+      found && (found + 2)
     end
     private_class_method :first_position
 

@@ -29,7 +29,9 @@ module Formwright
 
       def require_idempotency_key
         engine = request.env[Middleware::ENGINE]
-        raise "Formwright::Idempotency::Middleware is not in the middleware stack. Set config.idempotency.store." unless engine
+        unless engine
+          raise "Formwright::Idempotency::Middleware is not in the middleware stack. Set config.idempotency.store."
+        end
         return unless request.env[Middleware::PASS_REASON] == :missing_key
 
         problem = engine.refuse_missing_key(request_method: request.request_method, path: request.path)

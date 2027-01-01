@@ -4,8 +4,8 @@ require "spec_helper"
 
 # Each pure part of the engine against the shared vectors in protocol/vectors. The engines of
 # the other languages load the same files.
-RSpec.describe "the protocol vectors" do
-  idempotency = Formwright::Idempotency
+RSpec.describe Formwright::Idempotency, "with the protocol vectors" do
+  idempotency = described_class
 
   it "reads protocol version 1" do
     expect(File.read(File.join(VECTORS, "..", "VERSION")).strip).to eq(idempotency::PROTOCOL_VERSION.to_s)
@@ -71,13 +71,14 @@ RSpec.describe "the protocol vectors" do
       expect(idempotency::DEFAULTS.fetch(:lock_timeout)).to eq(defaults.fetch("lockTimeoutSeconds"))
       expect(idempotency::DEFAULTS.fetch(:max_body_bytes)).to eq(defaults.fetch("maxBodyBytes"))
       expect(idempotency::DEFAULTS.fetch(:max_response_bytes)).to eq(defaults.fetch("maxResponseBytes"))
-      expect(idempotency::SAVED_HEADERS).to eq(data.fetch("savedHeaders"))
-      expect(idempotency::NEVER_SAVED_HEADERS).to eq(data.fetch("neverSaved"))
+      expect([idempotency::SAVED_HEADERS, idempotency::NEVER_SAVED_HEADERS])
+        .to eq([data.fetch("savedHeaders"), data.fetch("neverSaved")])
     end
 
     data.fetch("statuses").each do |c|
       it "status #{c.fetch('status')}, saveServerErrors #{c.fetch('saveServerErrors')}" do
-        expect(idempotency.save_decision(c.fetch("status"), c.fetch("saveServerErrors")).to_s).to eq(c.fetch("expected"))
+        decision = idempotency.save_decision(c.fetch("status"), c.fetch("saveServerErrors"))
+        expect(decision.to_s).to eq(c.fetch("expected"))
       end
     end
 
@@ -102,7 +103,7 @@ RSpec.describe "the protocol vectors" do
       it p.fetch("name") do
         response = idempotency.problem_response(p.fetch("name"))
         expect(response.status).to eq(p.fetch("status"))
-        expected_headers = data.fetch("headers").merge(p.fetch("headers")).to_h { |name, value| [name.downcase, value] }
+        expected_headers = data.fetch("headers").merge(p.fetch("headers")).transform_keys(&:downcase)
         expect(response.headers.to_h).to eq(expected_headers)
         expect(JSON.parse(response.body)).to eq(p.fetch("body"))
       end

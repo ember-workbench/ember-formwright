@@ -48,10 +48,11 @@ module Formwright
 
       # (see Store)
       def complete(store_key, token, response, ttl)
+        headers = JSON.generate(response.headers.map { |pair| pair.map { |part| text(part) } })
         model.connection_pool.with_connection do
           model.where(store_key: store_key, token: token, state: "in-flight").update_all(
-            state: "completed", status: response.status, headers: JSON.generate(response.headers.map { |pair| pair.map { |part| text(part) } }),
-            body: response.body.b, expires_at: @now.call + Store.milliseconds(ttl)
+            state: "completed", status: response.status, headers: headers, body: response.body.b,
+            expires_at: @now.call + Store.milliseconds(ttl)
           )
         end
         nil
@@ -120,7 +121,8 @@ module Formwright
         case state
         when "in-flight" then Claim.in_flight(fingerprint)
         when "completed"
-          Claim.completed(fingerprint, SavedResponse.new(status: status, headers: JSON.parse(headers), body: body.to_s.b))
+          response = SavedResponse.new(status: status, headers: JSON.parse(headers), body: body.to_s.b)
+          Claim.completed(fingerprint, response)
         else raise StoreError, "a record has the unknown state #{state.inspect}"
         end
       end

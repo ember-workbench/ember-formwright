@@ -29,12 +29,20 @@ end
 module RailtieSpec
   LOG = StringIO.new
   STORE = Formwright::Idempotency::MemoryStore.new
-  UPLOADS = []
+  UPLOADS = [] # rubocop:disable Style/MutableConstant -- the controller adds each upload
 
   module_function
 
   def boot
-    application = Class.new(Rails::Application) do
+    const_set(:Application, application_class)
+    Application.initialize!
+    const_set(:OrdersController, controller_class)
+    draw_routes(Application.routes)
+    Application
+  end
+
+  def application_class
+    Class.new(Rails::Application) do
       config.root = Dir.mktmpdir("fw-idem-railtie")
       config.eager_load = false
       config.api_only = true
@@ -46,9 +54,10 @@ module RailtieSpec
       config.idempotency.store = STORE
       config.idempotency.required = ["/required"]
     end
-    const_set(:Application, application)
-    application.initialize!
-    const_set(:OrdersController, Class.new(ActionController::API) do
+  end
+
+  def controller_class
+    Class.new(ActionController::API) do
       idempotent only: :update
 
       def create
@@ -63,15 +72,17 @@ module RailtieSpec
         UPLOADS << [file.original_filename, file.read, params[:qty]]
         render json: { size: file.size }, status: :created
       end
-    end)
-    application.routes.draw do
+    end
+  end
+
+  def draw_routes(routes)
+    routes.draw do
       post "/orders" => "railtie_spec/orders#create"
       patch "/orders/:id" => "railtie_spec/orders#update"
       post "/required" => "railtie_spec/orders#create"
       post "/boom" => "railtie_spec/orders#boom"
       post "/uploads" => "railtie_spec/orders#upload"
     end
-    application
   end
 
   def shutdown
@@ -95,7 +106,8 @@ RSpec.describe Formwright::Idempotency::Railtie do
   let(:example_key) { SecureRandom.uuid }
 
   def post_with_key(path, body = '{"qty":1}', headers = {})
-    post path, body, { "CONTENT_TYPE" => "application/json", "HTTP_IDEMPOTENCY_KEY" => %("#{example_key}") }.merge(headers)
+    defaults = { "CONTENT_TYPE" => "application/json", "HTTP_IDEMPOTENCY_KEY" => %("#{example_key}") }
+    post path, body, defaults.merge(headers)
   end
 
   it "adds the middleware at the end of the stack, after the middleware that sets the user" do
@@ -163,8 +175,9 @@ RSpec.describe Formwright::Idempotency::Railtie do
 
   it "FW-2: hashes the raw multipart body, and Rails still parses each part" do
     upload = lambda do
-      post "/uploads", { "qty" => "1", "file" => Rack::Test::UploadedFile.new(StringIO.new("a file\x00\xff".b), "application/octet-stream", original_filename: "note.bin") },
-           "HTTP_IDEMPOTENCY_KEY" => key
+      file = Rack::Test::UploadedFile.new(StringIO.new("a file\x00\xff".b), "application/octet-stream",
+                                          original_filename: "note.bin")
+      post "/uploads", { "qty" => "1", "file" => file }, "HTTP_IDEMPOTENCY_KEY" => key
     end
     upload.call
     upload.call

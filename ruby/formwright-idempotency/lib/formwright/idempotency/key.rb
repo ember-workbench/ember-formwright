@@ -3,6 +3,7 @@
 require "openssl"
 
 module Formwright
+  # The key of a request, its scope and the store key (FR-1 and FR-2 of the protocol page).
   module Idempotency
     # The name of the request header.
     IDEMPOTENCY_HEADER = "Idempotency-Key"

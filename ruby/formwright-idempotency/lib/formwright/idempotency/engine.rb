@@ -55,7 +55,7 @@ module Formwright
         raise ArgumentError, "Formwright::Idempotency needs a store" if store.nil?
 
         @store = store
-        @methods = methods.map { |name| name.to_s.upcase }.to_set.freeze
+        @methods = methods.to_set { |name| name.to_s.upcase }.freeze
         @required = required_check(required)
         @ttl = ttl.to_f
         @lock_timeout = lock_timeout.to_f
@@ -165,7 +165,9 @@ module Formwright
         when true, false, nil then ->(_path, _method) { required ? true : false }
         when Array then ->(path, _method) { required.include?(path) }
         else
-          raise ArgumentError, "required is true, false, a list of paths or a callable" unless required.respond_to?(:call)
+          unless required.respond_to?(:call)
+            raise ArgumentError, "required is true, false, a list of paths or a callable"
+          end
 
           ->(path, method) { required.call(path, method) ? true : false }
         end
@@ -179,14 +181,12 @@ module Formwright
 
       def claim_record(call, store_key, print)
         claim = @store.claim(store_key, print, @lock_timeout)
-        case
-        when claim.claimed? then start(call, store_key, claim.token)
-        when claim.fingerprint != print then problem("key-reused", call, store_key)
-        when claim.in_flight? then problem("in-progress", call, store_key)
-        else
-          emit("replayed", call, store_key)
-          Begin.respond(replay(claim.response))
-        end
+        return start(call, store_key, claim.token) if claim.claimed?
+        return problem("key-reused", call, store_key) if claim.fingerprint != print
+        return problem("in-progress", call, store_key) if claim.in_flight?
+
+        emit("replayed", call, store_key)
+        Begin.respond(replay(claim.response))
       end
 
       def start(call, store_key, token)

@@ -106,11 +106,13 @@ module Conformance
     def call(env)
       case env["PATH_INFO"]
       when "/_conformance/health" then [200, { "content-type" => "text/plain" }, ["ok"]]
-      when "/_conformance/count" then [200, { "content-type" => "application/json" }, [Conformance.count_json(env["QUERY_STRING"])]]
+      when "/_conformance/count"
+        [200, { "content-type" => "application/json" }, [Conformance.count_json(env["QUERY_STRING"])]]
       else
         body = env["rack.input"]&.read.to_s.b
         header = ->(name) { env["HTTP_#{name.upcase.tr('-', '_')}"] }
-        status, headers, json = Conformance.answer(env["REQUEST_METHOD"], "#{env['SCRIPT_NAME']}#{env['PATH_INFO']}", body, header)
+        path = "#{env['SCRIPT_NAME']}#{env['PATH_INFO']}"
+        status, headers, json = Conformance.answer(env["REQUEST_METHOD"], path, body, header)
         [status, headers, [json]]
       end
     end
