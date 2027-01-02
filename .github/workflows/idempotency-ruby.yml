@@ -4,6 +4,7 @@ name: idempotency (ruby)
 # tests, then its conformance apps (packages/idempotency-conformance/servers.d).
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
   # Each Monday, and by hand: the same jobs, and --bench measures NFR-1 of the plan on CI
@@ -21,6 +22,7 @@ permissions:
 
 jobs:
   lanes:
+    if: github.event.pull_request.draft != true
     name: lanes
     runs-on: ubuntu-latest
     outputs:
@@ -37,6 +39,7 @@ jobs:
 
   # The linter does not need a lane, so it has a job and a Gemfile of its own.
   rubocop:
+    if: github.event.pull_request.draft != true
     name: rubocop
     runs-on: ubuntu-latest
     env:
@@ -54,6 +57,7 @@ jobs:
         working-directory: ruby/formwright-idempotency
 
   test:
+    if: github.event.pull_request.draft != true
     name: ruby (${{ matrix.lane }}, Ruby ${{ matrix.ruby }}, Rails ${{ matrix.rails }}, Rack ${{ matrix.rack }})
     needs: lanes
     runs-on: ubuntu-latest

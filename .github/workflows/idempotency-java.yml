@@ -4,6 +4,7 @@ name: idempotency (java)
 # tests, then its conformance apps (packages/idempotency-conformance/servers.d).
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
   # Each Monday, and by hand: the same jobs, and --bench measures NFR-1 of the plan on CI
@@ -21,6 +22,7 @@ permissions:
 
 jobs:
   lanes:
+    if: github.event.pull_request.draft != true
     name: lanes
     runs-on: ubuntu-latest
     outputs:
@@ -36,6 +38,7 @@ jobs:
           echo "servers=$(node scripts/support-matrix.mjs servers java)" >> "$GITHUB_OUTPUT"
 
   test:
+    if: github.event.pull_request.draft != true
     name: java (${{ matrix.lane }}, Java ${{ matrix.java }}, Spring Boot ${{ matrix.springBoot }})
     needs: lanes
     runs-on: ubuntu-latest

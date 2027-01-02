@@ -24,7 +24,6 @@
     "stories:build": "pnpm --filter test-app run build:jig && rm -rf docs/site/stories && cp -R test-app/dist-jig docs/site/stories",
     "guide:start": "pnpm --filter docs-app start",
     "start": "pnpm --filter test-app start",
-    "release": "pnpm build && node scripts/release-kit/publish.mjs",
     "docs:api": "typedoc && node scripts/llms-full.mjs"
   },
   "devDependencies": {

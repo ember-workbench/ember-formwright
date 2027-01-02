@@ -33,7 +33,6 @@ export default tseslint.config(
       'scripts/workbench-footer/**',
       // The Ember Workbench "Works on" kit: a copy, checked by scripts/workbench-works-on.test.mjs.
       'scripts/workbench-works-on/**',
-      'scripts/release-kit/**',
       'docs-app/app/components/workbench-footer.gts',
       'docs-app/app/components/workbench-header.gts',
     ],
