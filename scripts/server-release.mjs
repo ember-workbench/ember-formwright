@@ -1,7 +1,7 @@
 // The release of the server packages of other languages (WI-14 of the plan). A tag releases one
 // language: php/v0.1.0, java/v0.1.0, dotnet/v0.1.0, or go/idempotency/v0.1.0 (Go names the tag
 // of a module after its folder). The gem and the PyPI package have no tag of their own:
-// release.yml of the Workbench release kit publishes them on the v* tag (release-kit.json).
+// release.yml of the Workbench release kit publishes them on the v* tag.
 //
 //   node scripts/server-release.mjs check <tag>   checks the tag, and prints language= and version=
 //                                                  for $GITHUB_OUTPUT

@@ -1,9 +1,0 @@
-{
-  "repo": "ember-workbench/ember-formwright",
-  "npm": {
-    "packages": "packages/*"
-  },
-  "pages": true,
-  "pypi": [{ "dir": "python/formwright-idempotency", "name": "formwright-idempotency" }],
-  "rubygems": [{ "dir": "ruby/formwright-idempotency", "name": "formwright-idempotency" }]
-}

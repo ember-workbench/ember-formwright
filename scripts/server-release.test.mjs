@@ -92,15 +92,11 @@ describe('the release workflow', () => {
 })
 
 describe('the release kit', () => {
-  const config = JSON.parse(read('release-kit.json'))
-
-  it('publishes the gem and the PyPI package, from the folders that build them', () => {
-    assert.deepEqual(config.rubygems, [
-      { dir: 'ruby/formwright-idempotency', name: 'formwright-idempotency' },
-    ])
-    assert.deepEqual(config.pypi, [
-      { dir: 'python/formwright-idempotency', name: 'formwright-idempotency' },
-    ])
+  it('publishes the gem and the PyPI package from the folders that build them', () => {
+    const release = read('.github/workflows/release.yml')
+    for (const dir of ['ruby', 'python']) {
+      assert.ok(release.includes(`${dir}/formwright-idempotency formwright-idempotency`))
+    }
     assert.match(
       read('ruby/formwright-idempotency/formwright-idempotency.gemspec'),
       /\.name\s*=\s*"formwright-idempotency"/,

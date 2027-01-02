@@ -6,7 +6,7 @@ name: release (server packages)
 #   git tag -a java/v0.1.0 -m java/v0.1.0 && git push origin java/v0.1.0
 #
 # The npm packages, the gem and the PyPI package publish through release.yml of the Workbench
-# release kit, on the v* tag (release-kit.json). Each registry here trusts this workflow file:
+# release kit, on the v* tag. Each registry here trusts this workflow file:
 #
 #   NuGet      trusted publishing policy: this repository, release-servers.yml; the variable
 #              NUGET_USER names the nuget.org account
