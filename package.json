@@ -9,6 +9,7 @@
   "license": "MIT",
   "repository": "https://github.com/ember-workbench/ember-formwright",
   "scripts": {
+    "build:pages": "bash scripts/build-pages.sh",
     "build": "pnpm --filter './packages/*' run build",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
