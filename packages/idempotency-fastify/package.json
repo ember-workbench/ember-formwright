@@ -1,6 +1,6 @@
 {
   "name": "@ember-formwright/idempotency-fastify",
-  "version": "4.4.0",
+  "version": "4.5.0",
   "description": "Run each POST and PATCH of a Fastify app one time, with the Idempotency-Key header.",
   "keywords": [
     "idempotency",

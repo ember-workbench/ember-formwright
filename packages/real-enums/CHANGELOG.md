@@ -1,5 +1,9 @@
 # @ember-formwright/real-enums
 
+## 4.5.0
+
+No changes in this release.
+
 ## 4.4.0
 
 No changes in this release.

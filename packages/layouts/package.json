@@ -1,6 +1,6 @@
 {
   "name": "@ember-formwright/layouts",
-  "version": "4.4.0",
+  "version": "4.5.0",
   "description": "Field layouts for Formwright: horizontal, compact, checkbox-after, and an Actions bar.",
   "keywords": [
     "ember-addon",
