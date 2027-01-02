@@ -1,6 +1,6 @@
 {
   "name": "@ember-formwright/idempotency",
-  "version": "4.4.0",
+  "version": "4.5.0",
   "description": "Run each POST and PATCH one time: the Idempotency-Key engine, a middleware for the Fetch API (Hono, Bun, Deno, Workers), and a memory, a Redis and a SQL store.",
   "keywords": [
     "idempotency",

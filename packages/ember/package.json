@@ -1,6 +1,6 @@
 {
   "name": "@ember-formwright/ember",
-  "version": "4.4.0",
+  "version": "4.5.0",
   "description": "Declarative, accessible forms for Ember: one Form, one Field, any data layer, any validator.",
   "keywords": [
     "ember-addon",

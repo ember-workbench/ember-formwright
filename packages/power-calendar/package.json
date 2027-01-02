@@ -1,6 +1,6 @@
 {
   "name": "@ember-formwright/power-calendar",
-  "version": "4.4.0",
+  "version": "4.5.0",
   "description": "Date and date-range pickers for Formwright, powered by ember-power-calendar.",
   "keywords": [
     "ember-addon",

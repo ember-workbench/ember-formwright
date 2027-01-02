@@ -1,6 +1,6 @@
 {
   "name": "@ember-formwright/warp-drive",
-  "version": "4.4.0",
+  "version": "4.5.0",
   "description": "Formwright model adapter for WarpDrive / ember-data records: save, rollback, dirty state and server errors.",
   "keywords": [
     "ember-addon",

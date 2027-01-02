@@ -1,5 +1,11 @@
 # @ember-formwright/idempotency-express
 
+## 4.5.0
+
+### Patch Changes
+
+- @ember-formwright/idempotency@4.5.0
+
 ## 4.4.0
 
 ### Patch Changes

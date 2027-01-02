@@ -1,6 +1,6 @@
 {
   "name": "@ember-formwright/json-schema",
-  "version": "4.4.0",
+  "version": "4.5.0",
   "description": "Formwright forms from a JSON Schema: a Standard Schema validator, the control map, and SchemaForm.",
   "keywords": [
     "ember-addon",
